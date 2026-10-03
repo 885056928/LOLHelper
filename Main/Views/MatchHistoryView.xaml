@@ -1,0 +1,42 @@
+<UserControl x:Class="Main.Views.MatchHistoryView" x:Name="Root" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:Main.Views">
+  <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+  <TextBlock Text="选择一局查看配置 · 点击“查看全员”查看该局双方数据" Style="{StaticResource Caption}" Margin="0,0,0,8" />
+  <DataGrid Grid.Row="1" ItemsSource="{Binding Matches, ElementName=Root}" SelectedIndex="0" RowDetailsVisibilityMode="VisibleWhenSelected" AreRowDetailsFrozen="True" AutomationProperties.Name="最近十五局战绩表" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto">
+    <DataGrid.Columns>
+      <DataGridTemplateColumn Header="胜负" Width="54" SortMemberPath="Win">
+        <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Result}" Style="{StaticResource ResultText}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTemplateColumn Header="英雄" Width="150" SortMemberPath="ChampionName">
+        <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><views:GameIcon IconId="{Binding ChampionId}" Width="26" Height="26" Margin="0,0,6,0" /><TextBlock Text="{Binding ChampionName}" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+      <DataGridTextColumn Header="模式" Binding="{Binding Mode}" Width="110" />
+      <DataGridTextColumn Header="K / D / A" Binding="{Binding Kda}" Width="108" />
+      <DataGridTextColumn Header="补刀" Binding="{Binding CreepScore}" Width="58" />
+      <DataGridTextColumn Header="时长" Binding="{Binding DurationText}" Width="64" />
+      <DataGridTextColumn Header="时间（北京时间）" Binding="{Binding StartedAtText}" Width="130" SortMemberPath="StartedAt" />
+    </DataGrid.Columns>
+    <DataGrid.RowDetailsTemplate><DataTemplate>
+      <Border Background="{StaticResource BackgroundBrush}" Padding="10" HorizontalAlignment="Left" Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DataGrid}}">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8"><TextBlock Text="本局配置" FontWeight="SemiBold" FontSize="12" Margin="0,0,12,0" /><Button Content="查看全员" Padding="10,5" Click="OnShowDetails" /></StackPanel>
+          <WrapPanel>
+            <TextBlock Text="装备" FontSize="12" Margin="0,0,8,8" />
+            <ItemsControl ItemsSource="{Binding ItemIds}" Margin="0,0,16,8"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><views:GameIcon Category="items" IconId="{Binding}" Margin="0,0,3,0" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            <TextBlock Text="接口未提供" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,16,8"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding ItemIds.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+            <TextBlock Text="技能" FontSize="12" Margin="0,0,8,8" />
+            <ItemsControl ItemsSource="{Binding SpellIds}" Margin="0,0,0,8"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><views:GameIcon Category="summoner-spells" IconId="{Binding}" Margin="0,0,3,0" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </WrapPanel>
+          <WrapPanel>
+            <TextBlock Text="符文" FontSize="12" Margin="0,0,8,8" />
+            <ItemsControl ItemsSource="{Binding PerkIds}" Margin="0,0,8,8"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><views:GameIcon Category="runes" IconId="{Binding}" Margin="0,0,3,0" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            <TextBlock Text="接口未提供" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,8"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding PerkIds.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+            <ItemsControl ItemsSource="{Binding MasteryIds}" Margin="0,0,8,8"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><views:GameIcon Category="masteries" IconId="{Binding}" Margin="0,0,3,0" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            <ItemsControl ItemsSource="{Binding AugmentIds}" Margin="0,0,8,8"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><views:GameIcon Category="augments" IconId="{Binding}" Margin="0,0,3,0" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate></DataGrid.RowDetailsTemplate>
+  </DataGrid>
+  </Grid>
+</UserControl>

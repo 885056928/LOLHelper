@@ -1,0 +1,9 @@
+<UserControl x:Class="Main.Views.GameIcon" x:Name="Root" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="28" Height="28" AutomationProperties.Name="{Binding IconHint, ElementName=Root}" ToolTipService.ShowDuration="60000">
+  <UserControl.ToolTip><ToolTip Style="{StaticResource IconExplanationToolTip}" Content="{Binding PlacementTarget.IconHint, RelativeSource={RelativeSource Self}}" /></UserControl.ToolTip>
+  <Border Background="{StaticResource BackgroundBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="3" ClipToBounds="True">
+    <Grid>
+      <TextBlock Text="{Binding Fallback, ElementName=Root}" FontSize="9" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" TextAlignment="Center" />
+      <Image Source="{Binding IconPath, ElementName=Root}" Stretch="UniformToFill" ImageFailed="OnImageFailed" />
+    </Grid>
+  </Border>
+</UserControl>

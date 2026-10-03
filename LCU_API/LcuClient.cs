@@ -1,0 +1,165 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace LCU_API;
+
+public sealed class LcuApiException(HttpStatusCode statusCode, string operation)
+    : Exception($"{operation}失败（HTTP {(int)statusCode}）。")
+{
+    public HttpStatusCode StatusCode { get; } = statusCode;
+}
+
+/// <summary>接受状态由监控生命周期持有，重建 HTTP 连接时继续保留不确定的写入结果。</summary>
+public sealed class ReadyCheckAcceptanceState
+{
+    internal bool Attempted { get; set; }
+}
+
+public sealed class LcuClient : IDisposable
+{
+    private readonly HttpClient _client;
+    private readonly HttpClient _gameClient;
+    private readonly ReadyCheckAcceptanceState _acceptance;
+    private IReadOnlyDictionary<int, string> _champions = new Dictionary<int, string>();
+
+    public LcuClient(LcuConnection connection, ReadyCheckAcceptanceState? acceptance = null)
+        : this(CreateLocalClient(connection.Port, connection.Token), acceptance) { }
+
+    public LcuClient(HttpClient client, ReadyCheckAcceptanceState? acceptance = null)
+    {
+        if (client.BaseAddress is not { Scheme: "https", Host: "127.0.0.1" })
+            throw new ArgumentException("客户端接口只允许 HTTPS 回环地址。", nameof(client));
+        _client = client;
+        _acceptance = acceptance ?? new ReadyCheckAcceptanceState();
+        _gameClient = CreateLocalClient(2999);
+    }
+
+    private static HttpClient CreateLocalClient(int port, string? token = null)
+    {
+        var handler = new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false };
+        // 自签名证书例外严格限定本机服务，凭据不会被重定向或代理发送到外部。
+        handler.ServerCertificateCustomValidationCallback = (request, _, _, _) =>
+            request.RequestUri is { Scheme: "https", Host: "127.0.0.1" } uri && uri.Port == port;
+        var client = new HttpClient(handler) { BaseAddress = new Uri($"https://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(5) };
+        if (token is not null)
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes("riot:" + token)));
+        return client;
+    }
+
+    private async Task<JsonElement?> ReadAsync(string path, string operation, CancellationToken token, bool allowMissing = false, HttpClient? client = null)
+    {
+        using var response = await (client ?? _client).GetAsync(path, token);
+        if (allowMissing && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict) return null;
+        if (!response.IsSuccessStatusCode) throw new LcuApiException(response.StatusCode, operation);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        if (document.RootElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ||
+            LcuJson.Get(document.RootElement, "errorCode").ValueKind != JsonValueKind.Undefined)
+            throw new JsonException(operation + "未返回有效数据。");
+        return document.RootElement.Clone();
+    }
+
+    public async Task<string> GetPhaseAsync(CancellationToken token = default)
+    {
+        var data = await ReadAsync("/lol-gameflow/v1/gameflow-phase", "读取游戏阶段", token);
+        return data!.Value.GetString() ?? "None";
+    }
+
+    public async Task<PlayerProfile> GetCurrentProfileAsync(CancellationToken token = default)
+        => LcuJson.ParseProfile((await ReadAsync("/lol-summoner/v1/current-summoner", "读取个人资料", token))!.Value);
+
+    public async Task<PlayerProfile> ResolvePlayerAsync(RosterMember member, CancellationToken token)
+    {
+        if (member.IsAnonymous) throw new InvalidOperationException("匿名玩家不能查询身份和战绩。");
+        var path = member.SummonerId > 0 ? $"/lol-summoner/v1/summoners/{member.SummonerId}" :
+            !string.IsNullOrWhiteSpace(member.Puuid) ? "/lol-summoner/v2/summoners/puuid/" + Uri.EscapeDataString(member.Puuid) :
+            "/lol-summoner/v1/summoners?name=" + Uri.EscapeDataString(member.Name);
+        var profile = LcuJson.ParseProfile((await ReadAsync(path, "读取玩家身份", token))!.Value);
+        if (string.IsNullOrWhiteSpace(profile.Puuid)) throw new JsonException("玩家身份响应缺少 PUUID。");
+        return profile;
+    }
+
+    public async Task<IReadOnlyList<MatchRecord>> GetHistoryAsync(PlayerProfile player, CancellationToken token = default)
+    {
+        if (string.IsNullOrWhiteSpace(player.Puuid)) throw new ArgumentException("玩家缺少可用标识。", nameof(player));
+        var root = (await ReadAsync("/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(player.Puuid) + "/matches?begIndex=0&endIndex=15", "读取最近十五局", token))!.Value;
+        return LcuJson.ParseHistory(root, player.Puuid, player.SummonerId)
+            .Select(x => x with { ChampionName = ChampionName(x.ChampionId) }).ToArray();
+    }
+
+    public async Task LoadChampionsAsync(CancellationToken token)
+    {
+        var root = (await ReadAsync("/lol-game-data/assets/v1/champions.json", "读取英雄名称", token))!.Value;
+        if (root.ValueKind != JsonValueKind.Array) throw new JsonException("英雄列表不是数组。");
+        _champions = root.EnumerateArray().Where(x => LcuJson.Number(x, "id") > 0)
+            .ToDictionary(x => (int)LcuJson.Number(x, "id"), x => LcuJson.Text(x, "name"));
+    }
+
+    public string ChampionName(int id) => id == 0 ? "尚未选择" : _champions.TryGetValue(id, out var name) ? name : $"英雄 {id}";
+
+    /// <summary>读取一场历史对局的全员详情，与正在进行的对局名单无关。</summary>
+    public async Task<MatchDetails> GetMatchDetailsAsync(long gameId, PlayerProfile self, CancellationToken token = default)
+    {
+        if (gameId <= 0) throw new ArgumentOutOfRangeException(nameof(gameId));
+        var root = (await ReadAsync($"/lol-match-history/v1/games/{gameId}", "读取对局全员详情", token))!.Value;
+        var details = LcuJson.ParseMatchDetails(root, self.Puuid, self.SummonerId);
+        if (details.GameId != gameId) throw new JsonException("返回的对局详情与选择记录不一致。");
+        return details with { Players = details.Players.Select(x => x with
+            { Record = x.Record with { ChampionName = ChampionName(x.Record.ChampionId) } }).ToArray() };
+    }
+
+    public async Task<string> GetRankSummaryAsync(CancellationToken token)
+    {
+        var root = (await ReadAsync("/lol-ranked/v1/current-ranked-stats", "读取排位数据", token))!.Value;
+        var queues = LcuJson.Get(root, "queueMap");
+        string Rank(string queue)
+        {
+            var data = LcuJson.Get(queues, queue);
+            var tier = LcuJson.Text(data, "tier");
+            var chinese = tier switch { "IRON" => "黑铁", "BRONZE" => "青铜", "SILVER" => "白银", "GOLD" => "黄金", "PLATINUM" => "铂金", "EMERALD" => "翡翠", "DIAMOND" => "钻石", "MASTER" => "大师", "GRANDMASTER" => "宗师", "CHALLENGER" => "王者", _ => "未定级" };
+            return chinese == "未定级" ? chinese : $"{chinese} {LcuJson.Text(data, "division")} · {LcuJson.Number(data, "leaguePoints")} LP";
+        }
+        return $"单双排  {Rank("RANKED_SOLO_5x5")}    /    灵活排位  {Rank("RANKED_FLEX_SR")}";
+    }
+
+    public async Task<IReadOnlyList<RosterMember>> GetRosterAsync(string phase, PlayerProfile self, CancellationToken token)
+    {
+        if (phase is not ("ChampSelect" or "GameStart" or "InProgress" or "Reconnect")) return [];
+        var selecting = phase == "ChampSelect";
+        var root = await ReadAsync(selecting ? "/lol-champ-select/v1/session" : "/lol-gameflow/v1/session", "读取队伍", token, allowMissing: true);
+        var roster = root is not null ? LcuJson.ParseRoster(root.Value, phase, self.Puuid, self.SummonerId) : [];
+        if (roster.Count > 0 || selecting || phase == "GameStart") return roster;
+        var live = await ReadAsync("/liveclientdata/playerlist", "读取游戏内玩家", token, allowMissing: true, client: _gameClient);
+        if (live is null || live.Value.ValueKind != JsonValueKind.Array) return [];
+        var players = live.Value.EnumerateArray().ToArray();
+        var ownTeam = players.FirstOrDefault(x => LcuJson.Text(x, "riotId") == self.Name);
+        var teamName = LcuJson.Text(ownTeam, "team");
+        return players.Select((x, index) => new RosterMember(
+            string.IsNullOrWhiteSpace(teamName) ? LcuJson.Text(x, "team") == "ORDER" ? "蓝方" : "红方" : LcuJson.Text(x, "team") == teamName ? "队友" : "对手",
+            index, 0, "", LcuJson.Text(x, "riotId"), 0, string.IsNullOrWhiteSpace(LcuJson.Text(x, "riotId")))).ToArray();
+    }
+
+    public async Task<string> CheckAndAcceptAsync(Func<bool> isEnabled, string phase, CancellationToken cancellationToken = default)
+    {
+        if (phase != "ReadyCheck") { _acceptance.Attempted = false; return ""; }
+        if (!isEnabled() || _acceptance.Attempted) return "";
+        var ready = await ReadAsync("/lol-matchmaking/v1/ready-check", "读取对局确认", cancellationToken, allowMissing: true);
+        if (ready is null || LcuJson.Text(ready.Value, "state") != "InProgress" || LcuJson.Text(ready.Value, "playerResponse") != "None") return "";
+        if (await GetPhaseAsync(cancellationToken) != "ReadyCheck") return "";
+        // 等待读取期间用户可能关闭开关；发送前再次读取，不能使用进入方法时的快照。
+        if (!isEnabled()) return "";
+        cancellationToken.ThrowIfCancellationRequested();
+        // 先记录已尝试；超时可能已到达服务器，不在同一确认轮次盲目重发。
+        _acceptance.Attempted = true;
+        using var response = await _client.PostAsync("/lol-matchmaking/v1/ready-check/accept", null, cancellationToken);
+        if (!response.IsSuccessStatusCode) throw new LcuApiException(response.StatusCode, "自动接受对局");
+        return "已自动接受对局";
+    }
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        _gameClient.Dispose();
+    }
+}

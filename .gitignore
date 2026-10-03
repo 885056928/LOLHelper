@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+.vs/
+startup-error.txt
+self-test-result.txt
+**/__pycache__/
+*.py[cod]
+*.user
+*.suo
+.idea/
+.env
+.env.*
+**/lockfile
+live-probe.json
+reports/
+publish/
+artifacts/

@@ -1,0 +1,18 @@
+<UserControl x:Class="Main.Views.WindowTitleBar" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Background="Transparent">
+    <Grid Margin="12,0,8,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+      <TextBlock Grid.ColumnSpan="2" Margin="180,0" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource PrimaryBrush}" FontSize="24" FontWeight="Bold" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="PinButton" Click="OnPin" ToolTip="置顶 / 取消置顶" AutomationProperties.Name="置顶或取消置顶">
+          <Button.Style><Style TargetType="Button" BasedOn="{StaticResource WindowControlButton}"><Setter Property="Content" Value="&#xeca2;" /><Style.Triggers><DataTrigger Binding="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Content" Value="&#xe9ba;" /><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /></DataTrigger></Style.Triggers></Style></Button.Style>
+        </Button>
+        <Button x:Name="MinimizeButton" Style="{StaticResource WindowControlButton}" Content="&#xe650;" Click="OnMinimize" ToolTip="最小化" AutomationProperties.Name="最小化" />
+        <Button x:Name="MaximizeButton" Click="OnMaximize" ToolTip="最大化 / 还原" AutomationProperties.Name="最大化或还原">
+          <Button.Style><Style TargetType="Button" BasedOn="{StaticResource WindowControlButton}"><Setter Property="Content" Value="&#xe651;" /><Style.Triggers><DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized"><Setter Property="Content" Value="&#xe653;" /></DataTrigger></Style.Triggers></Style></Button.Style>
+        </Button>
+        <Button x:Name="CloseButton" Style="{StaticResource WindowControlButton}" Content="&#xeca0;" Click="OnClose" ToolTip="关闭" AutomationProperties.Name="关闭窗口" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

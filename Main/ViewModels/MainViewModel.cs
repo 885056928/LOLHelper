@@ -1,0 +1,349 @@
+using System.Collections.ObjectModel;
+using System.Net;
+using System.Windows.Input;
+using LCU_API;
+
+namespace Main.ViewModels;
+
+public sealed class MainViewModel : ObservableObject
+{
+    #region 属性
+    private LcuClient? _api;
+    private readonly ReadyCheckAcceptanceState _acceptance = new();
+    private PlayerProfile? _profile;
+    private CancellationTokenSource? _contentCancellation;
+    private Task _contentTask = Task.CompletedTask;
+    private bool _refreshRequested;
+    private string _rosterSignature = "";
+    private string _phase = "None";
+    private string _connectionStatus = "等待客户端";
+    private string _notice = "请打开英雄联盟客户端，程序会自动连接。";
+    private string _profileName = "等待登录";
+    private string _profileLevel = "—";
+    private string _rank = "等待读取段位";
+    private string _personalState = "连接客户端后显示个人最近15局。";
+    private string _lastUpdated = "尚未读取";
+    private bool _autoAcceptEnabled = true;
+    private bool _isLoading;
+    private bool _demo;
+    private int _selectedPage;
+    private PlayerRowViewModel? _selectedPlayer;
+
+    public string ConnectionStatus { get => _connectionStatus; private set => Set(ref _connectionStatus, value); }
+    public string Notice { get => _notice; private set => Set(ref _notice, value); }
+    public string ProfileName { get => _profileName; private set => Set(ref _profileName, value); }
+    public string ProfileLevel { get => _profileLevel; private set => Set(ref _profileLevel, value); }
+    public string Rank { get => _rank; private set => Set(ref _rank, value); }
+    public string PersonalState { get => _personalState; private set => Set(ref _personalState, value); }
+    public string LastUpdated { get => _lastUpdated; private set => Set(ref _lastUpdated, value); }
+    public bool AutoAcceptEnabled { get => _autoAcceptEnabled; set => Set(ref _autoAcceptEnabled, value); }
+    public bool IsLoading { get => _isLoading; private set => Set(ref _isLoading, value); }
+    public int SelectedPage { get => _selectedPage; set => Set(ref _selectedPage, value); }
+    public string PhaseText => PhaseLabel(_phase);
+    public bool IsInChampionSelect => _phase == "ChampSelect";
+    public string AlliesLabel => Allies.FirstOrDefault()?.Member.Team == "蓝方" ? "蓝方（本人队伍未确定）" : "队友";
+    public string EnemiesLabel => Enemies.FirstOrDefault()?.Member.Team == "红方" ? "红方（本人队伍未确定）" : "对手";
+    public string RosterHint => _phase == "ChampSelect" ? "选人阶段：展示可见队友；匿名玩家保留占位。" :
+        _phase is "GameStart" or "InProgress" or "Reconnect" ? "展示双方可见玩家 · 全部模式最近15局 · 点击玩家查看明细" : "进入选人或加载阶段后自动读取队伍。";
+    public string PersonalSummary => PersonalMatches.Count == 0 ? "暂无可用战绩" : PlayerRowViewModel.Summarize(PersonalMatches);
+    public int PersonalCount => PersonalMatches.Count;
+    public int ProfileChampionId => PersonalMatches.FirstOrDefault()?.ChampionId ?? 0;
+    public IconLibraryViewModel IconLibrary { get; } = new();
+    public string PersonalWinRate
+    {
+        get
+        {
+            var known = PersonalMatches.Count(x => x.Win is not null);
+            return known == 0 ? "—" : $"{PersonalMatches.Count(x => x.Win == true) * 100.0 / known:0}%";
+        }
+    }
+    public ObservableCollection<MatchRecord> PersonalMatches { get; } = [];
+    public ObservableCollection<PlayerRowViewModel> Allies { get; } = [];
+    public ObservableCollection<PlayerRowViewModel> Enemies { get; } = [];
+    public PlayerRowViewModel? SelectedPlayer
+    {
+        get => _selectedPlayer;
+        set
+        {
+            if (_selectedPlayer == value) return;
+            if (_selectedPlayer is not null) _selectedPlayer.IsSelected = false;
+            Set(ref _selectedPlayer, value);
+            if (value is not null) value.IsSelected = true;
+        }
+    }
+    #endregion
+
+    #region 命令
+    public ICommand NavigateCommand { get; }
+    public ICommand RefreshCommand { get; }
+    public ICommand SelectPlayerCommand { get; }
+    #endregion
+
+    #region 方法
+    public MainViewModel()
+    {
+        NavigateCommand = new RelayCommand(x => { if (int.TryParse(x?.ToString(), out var page)) SelectedPage = page; });
+        RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
+        SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
+    }
+
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1500));
+        try
+        {
+            do
+            {
+                try { await RefreshControlAsync(cancellationToken); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
+                catch (Exception ex)
+                {
+                    ApplyGamePhase("None");
+                    await StopContentAsync();
+                    _api?.Dispose();
+                    _api = null;
+                    _profile = null;
+                    _rosterSignature = "";
+                    Allies.Clear();
+                    Enemies.Clear();
+                    NotifyTeamLabels();
+                    SelectedPlayer = null;
+                    ConnectionStatus = "连接不可用";
+                    Notice = FriendlyError(ex) + " 程序会检查客户端并重新连接。";
+                }
+            } while (await timer.WaitForNextTickAsync(cancellationToken));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // 关闭窗口时由生命周期令牌结束监控，不属于请求失败。
+        }
+        finally
+        {
+            ApplyGamePhase("None");
+            await StopContentAsync();
+            _api?.Dispose();
+            _api = null;
+        }
+    }
+
+    private async Task RefreshControlAsync(CancellationToken token)
+    {
+        if (_api is null)
+        {
+            var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
+            if (connection is null) { ConnectionStatus = "等待客户端"; return; }
+            _api = new LcuClient(connection, _acceptance);
+            _profile = await _api.GetCurrentProfileAsync(token);
+            ProfileName = _profile.Name;
+            ProfileLevel = $"等级 {_profile.Level}";
+            PersonalMatches.Clear();
+            NotifyPersonalSummary();
+            _refreshRequested = true;
+            ConnectionStatus = "客户端已连接";
+            Notice = "已连接本机客户端。自动接受可随时关闭。";
+        }
+        var phase = await _api.GetPhaseAsync(token);
+        var currentProfile = await _api.GetCurrentProfileAsync(token);
+        if (currentProfile.Puuid != _profile!.Puuid)
+        {
+            // 同一个客户端可能切换账号；等待旧读取结束后清除旧账号内容，避免混用身份与统计。
+            await StopContentAsync();
+            PersonalMatches.Clear();
+            NotifyPersonalSummary();
+            _rosterSignature = "";
+            _refreshRequested = true;
+        }
+        _profile = currentProfile;
+        ProfileName = currentProfile.Name;
+        ProfileLevel = $"等级 {currentProfile.Level}";
+        var phaseChanged = phase != _phase;
+        if (phaseChanged)
+        {
+            await StopContentAsync();
+            ApplyGamePhase(phase);
+        }
+        try
+        {
+            var accepted = await _api.CheckAndAcceptAsync(() => AutoAcceptEnabled, phase, token);
+            if (!string.IsNullOrWhiteSpace(accepted)) Notice = accepted;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            // 接受结果不确定时保持监控生命周期的标记，重连也不重发，直到观察到确认阶段结束。
+            Notice = "自动接受未确认：" + FriendlyError(ex) + " 本次不重复提交，可在游戏客户端确认。";
+        }
+        var roster = await _api.GetRosterAsync(phase, _profile!, token);
+        var signature = phase is "ChampSelect" or "GameStart" or "InProgress" or "Reconnect"
+            ? string.Join('|', roster.Select(x => $"{x.Team}:{x.Slot}:{x.SummonerId}:{x.Puuid}:{x.IsAnonymous}:{x.Name}")) : "";
+        var changed = signature != _rosterSignature;
+        if (changed || _refreshRequested)
+        {
+            await StopContentAsync();
+            var force = _refreshRequested;
+            _refreshRequested = false;
+            _rosterSignature = signature;
+            if (changed || phaseChanged)
+            {
+                Allies.Clear();
+                Enemies.Clear();
+                foreach (var member in roster)
+                {
+                    var row = new PlayerRowViewModel(member) { Champion = _api.ChampionName(member.ChampionId) };
+                    (member.Team == "对手" || member.Team == "红方" ? Enemies : Allies).Add(row);
+                }
+                SelectedPlayer = Allies.FirstOrDefault() ?? Enemies.FirstOrDefault();
+                NotifyTeamLabels();
+            }
+            _contentCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+            // 保留任务所有权：阶段变化时先取消并等待旧任务，关闭时同样等待，避免过期数据覆盖。
+            _contentTask = LoadContentAsync(_api, Allies.Concat(Enemies).ToArray(), force, _contentCancellation.Token);
+        }
+        foreach (var member in roster)
+        {
+            var row = Allies.Concat(Enemies).FirstOrDefault(x => x.Member.Team == member.Team && x.Member.Slot == member.Slot);
+            row?.UpdateMember(member, _api.ChampionName(member.ChampionId));
+        }
+    }
+
+    private async Task LoadContentAsync(LcuClient api, PlayerRowViewModel[] rows, bool refreshPersonal, CancellationToken token)
+    {
+        IsLoading = true;
+        try
+        {
+            try { await api.LoadChampionsAsync(token); }
+            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Notice = "英雄名称暂不可用：" + FriendlyError(ex); }
+            if (refreshPersonal)
+            {
+                try { Rank = await api.GetRankSummaryAsync(token); }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Rank = FriendlyError(ex); }
+                try
+                {
+                    var history = await api.GetHistoryAsync(_profile!, token);
+                    token.ThrowIfCancellationRequested();
+                    PersonalMatches.Clear();
+                    foreach (var match in history) PersonalMatches.Add(match);
+                    NotifyPersonalSummary();
+                    PersonalState = history.Count == 0 ? "暂无个人战绩。" : $"最近 {history.Count} 局 · 全部模式 · 时间为北京时间";
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { PersonalState = FriendlyError(ex) + " 点击刷新重试。"; }
+            }
+            foreach (var row in rows)
+            {
+                token.ThrowIfCancellationRequested();
+                row.Champion = api.ChampionName(row.Member.ChampionId);
+                if (row.Member.IsAnonymous) continue;
+                try
+                {
+                    var player = row.Member.Puuid == _profile!.Puuid ? _profile : await api.ResolvePlayerAsync(row.Member, token);
+                    token.ThrowIfCancellationRequested();
+                    row.Name = string.IsNullOrWhiteSpace(player.Name) ? "玩家" : player.Name;
+                    var history = player.Puuid == _profile.Puuid && PersonalMatches.Count > 0 ? PersonalMatches.ToArray() : await api.GetHistoryAsync(player, token);
+                    token.ThrowIfCancellationRequested();
+                    row.SetHistory(history);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+                {
+                    row.HistoryState = FriendlyError(ex) + " 点击刷新重试。";
+                }
+            }
+            LastUpdated = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("HH:mm:ss");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // 当前阶段已被替换，旧任务不提交结果。
+        }
+        catch (Exception ex)
+        {
+            Notice = "数据读取未完成：" + FriendlyError(ex) + " 点击刷新重试。";
+        }
+        finally { IsLoading = false; }
+    }
+
+    private async Task StopContentAsync()
+    {
+        if (_contentCancellation is not null) await _contentCancellation.CancelAsync();
+        await _contentTask;
+        _contentCancellation?.Dispose();
+        _contentCancellation = null;
+        _contentTask = Task.CompletedTask;
+    }
+
+    private void NotifyPersonalSummary()
+    {
+        OnPropertyChanged(nameof(PersonalSummary));
+        OnPropertyChanged(nameof(PersonalCount));
+        OnPropertyChanged(nameof(ProfileChampionId));
+        OnPropertyChanged(nameof(PersonalWinRate));
+    }
+
+    private void NotifyTeamLabels()
+    {
+        OnPropertyChanged(nameof(AlliesLabel));
+        OnPropertyChanged(nameof(EnemiesLabel));
+    }
+
+    internal MatchDetailsViewModel CreateMatchDetails(MatchRecord match) => new(match, _profile, _demo);
+
+    internal static string FriendlyError(Exception ex) => ex switch
+    {
+        LcuApiException api when api.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "客户端拒绝访问，请确认已登录或重启客户端。",
+        LcuApiException api => api.Message,
+        OperationCanceledException => "请求超时。",
+        System.Net.Http.HttpRequestException => "本机客户端连接失败。",
+        System.Text.Json.JsonException => "客户端数据格式无法解析。",
+        _ => "操作失败（" + ex.GetType().Name + "）。"
+    };
+
+    private static string PhaseLabel(string phase) => phase switch
+    {
+        "None" => "未进入对局", "Lobby" => "组队大厅", "Matchmaking" => "正在匹配", "ReadyCheck" => "确认对局",
+        "ChampSelect" => "选择英雄", "GameStart" => "等待进入游戏", "InProgress" => "游戏进行中", "Reconnect" => "等待重连",
+        "WaitingForStats" => "等待结算", "PreEndOfGame" => "正在结算", "EndOfGame" => "对局结束", _ => phase
+    };
+
+    internal bool ApplyGamePhase(string phase)
+    {
+        if (_phase == phase) return false;
+        _phase = phase;
+        // 先清除上一阶段的名单，再通知窗口显示，避免短暂展示上一场或已过期的队伍。
+        Allies.Clear();
+        Enemies.Clear();
+        SelectedPlayer = null;
+        NotifyTeamLabels();
+        OnPropertyChanged(nameof(PhaseText));
+        OnPropertyChanged(nameof(RosterHint));
+        OnPropertyChanged(nameof(IsInChampionSelect));
+        _refreshRequested = true;
+        return true;
+    }
+
+    public void LoadDemo(string phase = "GameStart")
+    {
+        _demo = true;
+        AutoAcceptEnabled = false;
+        ConnectionStatus = "演示数据";
+        Notice = "演示模式：不连接客户端，也不接受对局。";
+        ProfileName = "峡谷观察员#演示";
+        ProfileLevel = "等级 128";
+        Rank = "单双排  翡翠 II · 62 LP    /    灵活排位  黄金 I · 38 LP";
+        ApplyGamePhase(phase);
+        var names = new[] { "峡谷观察员#演示", "向风而行#CN1", "拾光#CN2", "夏日海盐#CN3", "青空#CN4", "长夜星河#CN5", "云间来信#CN6", "独行的剑#CN7", "山川与风#CN8", "黎明之前#CN9" };
+        for (var player = 0; player < (phase == "ChampSelect" ? 5 : 10); player++)
+        {
+            var championId = new[] { 103, 64, 89, 145, 516 }[player % 5];
+            var row = new PlayerRowViewModel(new RosterMember(player < 5 ? "队友" : "对手", player, player + 1, "demo-" + player, names[player], championId, false)) { Champion = new[] { "阿狸", "盲僧", "蕾欧娜", "卡莎", "奥恩" }[player % 5] };
+            var history = Enumerable.Range(0, 15).Select(i => new MatchRecord(1000 + player * 20 + i, DateTimeOffset.UtcNow.AddHours(-i * 3), championId, row.Champion,
+                i % 3 == 0 ? 450 : 420, i % 3 == 0 ? "极地大乱斗" : "单双排", (i + player) % 3 != 0, 6 + i % 7, 2 + i % 4, 8 + i % 8, 170 + i * 3, 1800 + i * 20)
+            { ItemIds = [3089, 3020, 3157, 3135, 4645, 0, 3363], SpellIds = [4, 14], PerkIds = [8112, 8126, 8140, 8135, 8226, 8210, 8100, 8200] }).ToArray();
+            row.SetHistory(history);
+            (player < 5 ? Allies : Enemies).Add(row);
+            if (player == 0) foreach (var match in history) PersonalMatches.Add(match);
+        }
+        SelectedPlayer = Allies[0];
+        SelectedPage = 1;
+        PersonalState = "最近15局 · 全部模式 · 演示数据";
+        LastUpdated = "演示";
+        NotifyPersonalSummary();
+    }
+    #endregion
+}

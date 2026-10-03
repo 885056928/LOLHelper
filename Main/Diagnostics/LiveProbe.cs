@@ -1,0 +1,42 @@
+using System.Text.Json;
+using LCU_API;
+
+namespace Main.Diagnostics;
+
+internal static class LiveProbe
+{
+    public static async Task<string> RunAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        var stage = "发现客户端";
+        try
+        {
+        var connection = await LcuConnectionDiscovery.DiscoverAsync(timeout.Token);
+        if (connection is null) return JsonSerializer.Serialize(new { Status = "Skipped", Reason = "没有运行的英雄联盟客户端。" });
+        using var api = new LcuClient(connection);
+        stage = "读取阶段";
+        var phase = await api.GetPhaseAsync(timeout.Token);
+        stage = "读取个人资料";
+        var player = await api.GetCurrentProfileAsync(timeout.Token);
+        stage = "读取最近战绩";
+        var history = await api.GetHistoryAsync(player, timeout.Token);
+        stage = "读取队伍";
+        var roster = await api.GetRosterAsync(phase, player, timeout.Token);
+        stage = "读取历史对局全员详情";
+        var details = history.Count > 0 ? await api.GetMatchDetailsAsync(history[0].GameId, player, timeout.Token) : null;
+        return JsonSerializer.Serialize(new { Status = "Passed", Phase = phase, HistoryCount = history.Count,
+            RosterCount = roster.Count, AnonymousCount = roster.Count(x => x.IsAnonymous),
+            MatchesWithItems = history.Count(x => x.ItemIds.Count > 0), MatchesWithPerks = history.Count(x => x.PerkIds.Count > 0),
+            DetailPlayerCount = details?.Players.Count ?? 0,
+            DetailSelfCount = details?.Players.Count(x => x.IsSelf) ?? 0,
+            DetailPlayersWithItems = details?.Players.Count(x => x.Record.ItemIds.Count > 0) ?? 0,
+            DetailPlayersWithPerks = details?.Players.Count(x => x.Record.PerkIds.Count > 0) ?? 0,
+            DetailPlayersWithAugments = details?.Players.Count(x => x.Record.AugmentIds.Count > 0) ?? 0,
+            ReadOnly = true }, new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (Exception ex)
+        {
+            return JsonSerializer.Serialize(new { Status = "Failed", Stage = stage, ErrorType = ex.GetType().Name, ReadOnly = true });
+        }
+    }
+}

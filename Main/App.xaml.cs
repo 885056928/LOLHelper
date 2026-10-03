@@ -1,0 +1,69 @@
+using System.Windows;
+using Main.Diagnostics;
+using Main.ViewModels;
+using System.IO;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace Main;
+
+public partial class App : Application
+{
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        try
+        {
+            if (e.Args.Contains("--self-test"))
+            {
+                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--self-test") ?? "self-test-result.txt", await SelfTests.RunAsync());
+                Shutdown(0);
+                return;
+            }
+            if (e.Args.Contains("--probe"))
+            {
+                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--probe") ?? "live-probe.json", await LiveProbe.RunAsync());
+                Shutdown(0);
+                return;
+            }
+            var snapshotPath = ArgumentValue(e.Args, "--snapshot");
+            var demo = e.Args.Contains("--demo") || snapshotPath is not null;
+            var model = new MainViewModel();
+            if (demo && !e.Args.Contains("--offline")) model.LoadDemo(e.Args.Contains("--analysis") ? "ChampSelect" : "GameStart");
+            if (ArgumentValue(e.Args, "--category") is { } category) model.IconLibrary.Category = category;
+            if (ArgumentValue(e.Args, "--search") is { } search) model.IconLibrary.SearchTerm = search;
+            if (int.TryParse(ArgumentValue(e.Args, "--page"), out var page)) model.SelectedPage = page;
+            Window window = e.Args.Contains("--match-details") && model.PersonalMatches.Count > 0
+                ? new Views.MatchDetailsWindow(model.CreateMatchDetails(model.PersonalMatches[0]))
+                : e.Args.Contains("--analysis") ? new Views.AnalysisWindow(model) : new MainWindow(model, demo);
+            if (int.TryParse(ArgumentValue(e.Args, "--width"), out var width)) window.Width = width;
+            MainWindow = window;
+            if (window is Views.MatchDetailsWindow or Views.AnalysisWindow) window.Closed += (_, _) => Shutdown(0);
+            window.Show();
+            if (snapshotPath is not null)
+            {
+                await Dispatcher.InvokeAsync(() => window.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+                // 截图包含共享自定义标题栏，保证预览能验证完整窗口样式。
+                var visual = window;
+                var bitmap = new RenderTargetBitmap((int)visual.ActualWidth, (int)visual.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                bitmap.Render(visual);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                using (var file = File.Create(snapshotPath)) encoder.Save(file);
+                window.Close();
+            }
+        }
+        catch (Exception ex)
+        {
+            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--probe") ?? "startup-error.txt";
+            await File.WriteAllTextAsync(path, "FAIL: " + ex.Message);
+            Shutdown(1);
+        }
+    }
+
+    private static string? ArgumentValue(string[] args, string name)
+    {
+        var index = Array.IndexOf(args, name);
+        return index >= 0 && index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal) ? args[index + 1] : null;
+    }
+}
