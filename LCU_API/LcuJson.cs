@@ -158,9 +158,11 @@ public static class LcuJson
 
     public static string QueueName(int id, string fallback = "") => id switch
     {
-        0 => "自定义", 400 => "征召匹配", 420 => "单双排", 430 => "匹配", 440 => "灵活排位", 450 => "极地大乱斗",
-        490 => "快速模式", 700 => "冠军杯赛", 900 => "随机无限火力", 1900 => "无限火力", 1700 => "斗魂竞技场",
-        1710 => "斗魂竞技场", 480 => "快速模式", _ => string.IsNullOrWhiteSpace(fallback) ? $"模式 {id}" : $"{fallback} · {id}"
+        0 => "训练模式", 400 => "征召匹配", 420 => "单双排位", 430 => "匹配模式", 440 => "灵活排位", 450 => "极地大乱斗",
+        490 => "快速模式", 700 => "冠军杯赛", 900 => "无限乱斗", 1020 => "克隆大作战", 1100 => "单人排位",
+        1160 => "双人排位", 1400 => "魔典大作战", 1700 => "斗魂竞技场", 1900 => "无限火力", 2400 => "海克斯大乱斗",
+        // gameMode 可能是 KIWI 等内部代号；未收录模式按指定规则只显示编号。
+        1710 => "斗魂竞技场", 480 => "快速模式", _ => id.ToString(System.Globalization.CultureInfo.InvariantCulture)
     };
 
     internal static JsonElement Get(JsonElement root, string name) => root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var value) ? value : default;

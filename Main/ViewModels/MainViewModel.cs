@@ -489,7 +489,7 @@ public sealed class MainViewModel : ObservableObject
             var championId = new[] { 103, 64, 89, 145, 516 }[player % 5];
             var row = new PlayerRowViewModel(new RosterMember(player < 5 ? "队友" : "对手", player, player + 1, "demo-" + player, names[player], championId, false)) { Champion = new[] { "阿狸", "盲僧", "蕾欧娜", "卡莎", "奥恩" }[player % 5] };
             var history = Enumerable.Range(0, 15).Select(i => new MatchRecord(1000 + player * 20 + i, DateTimeOffset.UtcNow.AddHours(-i * 3), championId, row.Champion,
-                i % 3 == 0 ? 450 : 420, i % 3 == 0 ? "极地大乱斗" : "单双排", (i + player) % 3 != 0, 6 + i % 7, 2 + i % 4, 8 + i % 8, 170 + i * 3, 1800 + i * 20)
+                i % 3 == 0 ? 450 : 420, LcuJson.QueueName(i % 3 == 0 ? 450 : 420), (i + player) % 3 != 0, 6 + i % 7, 2 + i % 4, 8 + i % 8, 170 + i * 3, 1800 + i * 20)
             { ItemIds = [3089, 3020, 3157, 3135, 4645, 0, 3363], SpellIds = [4, 14], PerkIds = [8112, 8126, 8140, 8135, 8226, 8210, 8100, 8200] }).ToArray();
             row.SetHistory(history);
             (player < 5 ? Allies : Enemies).Add(row);

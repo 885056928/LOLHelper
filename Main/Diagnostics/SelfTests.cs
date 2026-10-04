@@ -9,6 +9,16 @@ internal static class SelfTests
 {
     public static async Task<string> RunAsync()
     {
+        (int Id, string Name)[] queueNames =
+        [
+            (0, "训练模式"), (420, "单双排位"), (430, "匹配模式"), (440, "灵活排位"),
+            (450, "极地大乱斗"), (900, "无限乱斗"), (1020, "克隆大作战"), (1100, "单人排位"),
+            (1160, "双人排位"), (1400, "魔典大作战"), (1700, "斗魂竞技场"), (1900, "无限火力"), (2400, "海克斯大乱斗")
+        ];
+        foreach (var (id, name) in queueNames)
+            Equal(LcuJson.QueueName(id, "KIWI"), name, $"模式 {id} 优先显示指定中文名称");
+        Equal(LcuJson.QueueName(99999, "KIWI"), "99999", "未收录模式只显示编号，不泄露内部模式名称");
+        Equal(LcuJson.QueueName(400), "征召匹配", "保留已有额外模式名称");
         await ProfileIconTests.RunAsync();
         await PersonalPageTests.RunAsync();
         using var history = JsonDocument.Parse("""
@@ -24,7 +34,7 @@ internal static class SelfTests
         Equal(matches[0].Kills, 7, "统计必须属于查询玩家，不能取第一名参与者");
         Equal(matches[0].CreepScore, 170, "补刀包含野怪");
         Equal(matches[0].Win, true, "本人胜负");
-        Equal(matches[0].Mode, "单双排", "队列名");
+        Equal(matches[0].Mode, "单双排位", "队列名");
         Equal(matches[0].ItemIds[0], 3089, "装备必须来自查询玩家");
         Equal(matches[0].ItemIds[2], 0, "保留真实空装备槽");
         Equal(matches[0].SpellIds.SequenceEqual(new[] { 4, 14 }), true, "读取本人召唤师技能");
@@ -40,6 +50,10 @@ internal static class SelfTests
             """);
         var fullMatch = LcuJson.ParseMatchDetails(detail.RootElement, "self", 8);
         Equal(fullMatch.Players.Count, 2, "详情保留该局全部玩家");
+        using var kiwiHistory = JsonDocument.Parse(history.RootElement.GetRawText().Replace("\"queueId\":420", "\"queueId\":2400,\"gameMode\":\"KIWI\""));
+        Equal(LcuJson.ParseHistory(kiwiHistory.RootElement, "self", 8)[0].Mode, "海克斯大乱斗", "个人战绩解析 KIWI 队列为中文模式");
+        using var kiwiDetails = JsonDocument.Parse(detail.RootElement.GetRawText().Replace("\"queueId\":420", "\"queueId\":2400,\"gameMode\":\"KIWI\""));
+        Equal(LcuJson.ParseMatchDetails(kiwiDetails.RootElement, "self", 8).Players.All(x => x.Record.Mode == "海克斯大乱斗"), true, "全员历史详情统一显示中文模式");
         Equal(fullMatch.Players.Single(x => x.IsSelf).Team, "队友", "本人红方时正确识别历史队伍");
         Equal(fullMatch.Players.Single(x => x.IsSelf).Record.ItemIds[0], 3089, "详情按 participantId 归属装备");
         Equal(fullMatch.Players.Single(x => !x.IsSelf).Record.PerkIds[0], 8005, "对手符文来自对手统计");
