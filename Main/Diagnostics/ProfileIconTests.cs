@@ -261,6 +261,7 @@ internal static class ProfileIconTests
         using var handler = new RefreshWorkflowHandler();
         using var api = new LcuClient(new HttpClient(handler) { BaseAddress = new Uri("https://127.0.0.1:12345") });
         var model = CreateConnectedModel(api);
+        var notice = model.Notice;
         try
         {
             await RefreshControlAsync(model).WaitAsync(TestTimeout);
@@ -276,6 +277,9 @@ internal static class ProfileIconTests
             SelfTests.Equal(model.Allies.Count, 3, "真实刷新采用变化后的队伍名单");
             SelfTests.Equal(model.PersonalState, "暂无个人战绩。", "名单变化取消首轮后仍完成个人战绩读取");
             SelfTests.Equal(handler.UnexpectedRequest, null, "匿名成员不引发额外身份或战绩请求");
+            SelfTests.Equal(handler.ChampionRequestCount, 0, "刷新不请求客户端英雄名称目录");
+            SelfTests.Equal(model.Notice, notice, "刷新不以英雄名称错误覆盖顶部提示");
+            SelfTests.Equal(model.Allies[0].Champion, "九尾妖狐·阿狸", "移除名称读取后名单仍使用本地完整名称");
         }
         finally { await StopContentAsync(model).WaitAsync(TestTimeout); }
     }
@@ -360,6 +364,7 @@ internal static class ProfileIconTests
         public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int AnonymousCount { get; set; } = 1;
         public int AvatarRequestCount { get; private set; }
+        public int ChampionRequestCount { get; private set; }
         public string? UnexpectedRequest { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -390,7 +395,12 @@ internal static class ProfileIconTests
                 if (AvatarRequestCount == 1) return await HoldUntilCancelledAsync(cancellationToken);
                 return ImageResponse(HttpStatusCode.OK, CreatePng(44, 55, 66));
             }
-            if (path == "/lol-game-data/assets/v1/champions.json") return JsonResponse("[]");
+            if (path == "/lol-game-data/assets/v1/champions.json")
+            {
+                // 模拟截图中的 HTTP 400；刷新流程应根本不访问此接口。
+                ChampionRequestCount++;
+                return new HttpResponseMessage(HttpStatusCode.BadRequest);
+            }
             if (path == "/lol-ranked/v1/current-ranked-stats") return JsonResponse("{\"queueMap\":{}}");
             if (path == "/lol-match-history/v1/products/lol/self/matches")
                 return JsonResponse("{\"games\":{\"games\":[]}}");

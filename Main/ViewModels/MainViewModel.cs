@@ -320,11 +320,7 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             if (refreshProfileIcon) await LoadProfileIconAsync(api, _profile!, token);
-            if (refreshPersonal || rows.Length > 0)
-            {
-                try { await api.LoadChampionsAsync(token); }
-                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Notice = "英雄名称暂不可用：" + FriendlyError(ex); }
-            }
+            // 英雄名称由本地资料按 ID 映射，刷新不再额外请求客户端名称目录。
             if (refreshPersonal)
             {
                 try { Rank = await api.GetRankSummaryAsync(token); }
