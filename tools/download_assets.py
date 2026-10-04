@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "Main" / "Assets" / "Icons"
 REPORTS = ROOT / "reports"
 BASE = "https://game.gtimg.cn/images/lol/act/img/"
+DATA_DRAGON = "https://ddragon.leagueoflegends.com/"
+ALLOWED_HOSTS = {"game.gtimg.cn", "down.qq.com", "ddragon.leagueoflegends.com"}
 SOURCES = {
     "champions": BASE + "js/heroList/hero_list.js",
     "items": BASE + "js/items/items.js",
@@ -33,10 +35,10 @@ SOURCES = {
 
 def fetch(url):
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in {"game.gtimg.cn", "down.qq.com"}:
-        raise ValueError("资源地址不属于已确认的腾讯 HTTPS CDN")
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+        raise ValueError("资源地址不属于已确认的官方 HTTPS CDN")
     with urlopen(Request(url, headers={"User-Agent": "LeagueAssistantAssetDownloader/1.0"}), timeout=20) as response:
-        if urlparse(response.url).hostname not in {"game.gtimg.cn", "down.qq.com"}:
+        if urlparse(response.url).scheme != "https" or urlparse(response.url).hostname not in ALLOWED_HOSTS:
             raise ValueError("资源重定向到未知来源")
         return response.read()
 
@@ -109,15 +111,17 @@ def describe(category, data):
         append("称号", data.get("title") if category == "classic-champions" else data.get("name"))
         roles = {"mage": "法师", "assassin": "刺客", "fighter": "战士", "tank": "坦克", "marksman": "射手", "support": "辅助"}
         append("定位", [roles.get(x, x) for x in data.get("roles", [])])
-        append("介绍", data.get("shortBio") or data.get("introduce"))
-        for key, label in [("hp", "基础生命值"), ("mp", "基础法力"), ("attackdamage", "基础攻击力"), ("armor", "基础护甲"), ("movespeed", "移动速度"), ("attackrange", "攻击距离")]:
+        append("英雄故事", data.get("shortBio") or data.get("introduce") or data.get("lore") or "官方资料未提供英雄故事。")
+        for key, label in [("hp", "基础生命值"), ("hpperlevel", "成长生命值"), ("mp", "基础法力/能量"), ("mpperlevel", "成长法力/能量"), ("attackdamage", "基础攻击力"), ("attackdamageperlevel", "成长攻击力"), ("armor", "基础护甲"), ("armorperlevel", "成长护甲"), ("spellblock", "基础魔抗"), ("spellblockperlevel", "成长魔抗"), ("attackspeed", "基础攻击速度"), ("attackspeedperlevel", "成长攻速（%）"), ("hpregen", "基础生命回复"), ("hpregenperlevel", "成长生命回复"), ("mpregen", "基础法力/能量回复"), ("mpregenperlevel", "成长法力/能量回复"), ("movespeed", "移动速度"), ("attackrange", "攻击距离")]:
             append(label, data.get(key))
         if data.get("passive"):
             passive = data["passive"]
             append("被动 · " + passive.get("name", ""), passive.get("description"))
         spell_order = {"passive": 0, "q": 1, "w": 2, "e": 3, "r": 4}
         for spell in sorted(data.get("spells", []), key=lambda x: spell_order.get(x.get("spellKey", "").lower(), 5)):
-            append(spell_label(spell.get("spellKey", "")) + " · " + spell.get("name", ""), spell.get("description") or spell.get("dynamicDescription"))
+            append(spell_label(spell.get("spellKey", "")) + " · " + spell.get("name", ""), describe("abilities", spell))
+        append("英雄资料版本", data.get("version"))
+        append("故事来源", data.get("loreSourceUrl"))
     elif category in {"items", "classic-items"}:
         price = data.get("priceTotal", data.get("total", data.get("price")))
         if price is not None:
@@ -154,6 +158,70 @@ def describe(category, data):
     return "\n\n".join(parts) if parts else "站点未提供该图标的具体说明。"
 
 
+def hero_name(hero):
+    # 腾讯普通英雄目录的 name 是称号，title 才是名字，不沿用经典目录的反向字段。
+    return "·".join(x for x in [plain_text(hero.get("name")), plain_text(hero.get("title"))] if x)
+
+
+def collect_heroes(catalog=None):
+    catalog = catalog if catalog is not None else metadata(SOURCES["champions"])
+    heroes = catalog["hero"]
+    version = str(catalog["version"])
+    entries, errors = [], []
+    try:
+        # 只使用与腾讯目录同一补丁的故事，不能默默混入另一个版本的数值。
+        versions = metadata(DATA_DRAGON + "api/versions.json")
+        story_version = next(v for v in versions if v.startswith(version + "."))
+        story_base = DATA_DRAGON + "cdn/" + story_version + "/data/zh_CN/champion/"
+        story_catalog = metadata(story_base[:-1] + ".json")["data"]
+        stories = {str(x["key"]): x["id"] for x in story_catalog.values()}
+    except Exception as error:
+        return [], [{"category": "champions", "error": "同版本官方故事目录读取失败：" + str(error)}]
+
+    def read_hero(hero):
+        identifier = str(hero["heroId"])
+        if not re.fullmatch(r"[0-9]+", identifier):
+            raise ValueError("英雄 ID 无效")
+        url = BASE + "js/hero/" + identifier + ".js"
+        detail = metadata(url)
+        if str(detail["hero"]["heroId"]) != identifier or str(detail["version"]) != version:
+            raise ValueError("英雄详情 ID 或版本与目录不一致")
+        spells = detail["spells"]
+        if {x["spellKey"].lower() for x in spells} != {"passive", "q", "w", "e", "r"}:
+            raise ValueError("英雄被动及 Q/W/E/R 技能不完整")
+        alias = stories[identifier]
+        if not re.fullmatch(r"[A-Za-z0-9]+", alias):
+            raise ValueError("官方故事标识无效")
+        story_url = story_base + alias + ".json"
+        story = metadata(story_url)["data"][alias]
+        if str(story["key"]) != identifier or not plain_text(story.get("lore")):
+            raise ValueError("英雄故事 ID 不一致或内容缺失")
+        name = hero_name(hero)
+        data = {**detail["hero"], "spells": spells, "version": version, "lore": story["lore"],
+                "loreSourceUrl": story_url}
+        result = [{"category": "champions", "id": identifier, "name": name, "variant": "default",
+                   "sourceUrl": BASE + "champion/" + hero["alias"] + ".png", "file": "champions/" + identifier + ".png",
+                   "description": describe("champions", data), "descriptionSourceUrl": url}]
+        for key in ["passive", "q", "w", "e", "r"]:
+            group = [s for s in spells if s["spellKey"].lower() == key]
+            # 同一槽位可能有多个形态或站点重复条目；保留不同说明，不能只取最后一条覆盖。
+            descriptions = list(dict.fromkeys(s["name"] + "\n" + describe("abilities", {**s, "ownerName": name}) for s in group))
+            result.append({"category": "abilities", "id": identifier + "-" + key, "name": " / ".join(dict.fromkeys(s["name"] for s in group)), "variant": "default",
+                "sourceUrl": group[0]["abilityIconPath"], "file": "abilities/" + identifier + "-" + key + ".png",
+                "description": "\n\n".join(descriptions) + "\n\n资料版本：" + version,
+                "descriptionSourceUrl": url})
+        return result
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        jobs = {pool.submit(read_hero, hero): hero for hero in heroes}
+        for job in concurrent.futures.as_completed(jobs):
+            try:
+                entries.extend(job.result())
+            except Exception as error:
+                errors.append({"category": "champions", "id": str(jobs[job]["heroId"]), "error": str(error)})
+    return sorted(entries, key=lambda x: (x["category"], x["id"])), errors
+
+
 def collect():
     entries = {}
     source_data = {}
@@ -186,7 +254,7 @@ def collect():
                 errors.append({"category": category, "sourceUrl": SOURCES[category], "error": str(error)})
 
     for hero in source_data.get("champions", {}).get("hero", []):
-        add("champions", hero["heroId"], hero.get("title"), BASE + "champion/" + hero["alias"] + ".png", data=hero)
+        add("champions", hero["heroId"], hero_name(hero), BASE + "champion/" + hero["alias"] + ".png", data=hero)
     for item in source_data.get("items", {}).get("items", []):
         add("items", item["itemId"], item.get("name"), item.get("iconPath"), data=item)
 
@@ -222,21 +290,11 @@ def collect():
         add("classic-spells", spell["spellId"], spell.get("name"), spell.get("icon"), data=spell)
 
     # 英雄技能属于图标资源；不下载皮肤海报、视频和语音，避免把大媒体当作图标。
-    heroes = source_data.get("champions", {}).get("hero", [])
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        jobs = {pool.submit(metadata, BASE + "js/hero/" + h["heroId"] + ".js"): h for h in heroes}
-        for job in concurrent.futures.as_completed(jobs):
-            hero = jobs[job]
-            try:
-                detail = job.result()
-                detail_url = BASE + "js/hero/" + hero["heroId"] + ".js"
-                add("champions", hero["heroId"], hero.get("title"), BASE + "champion/" + hero["alias"] + ".png",
-                    data={**detail.get("hero", hero), "spells": detail.get("spells", [])}, description_source=detail_url)
-                for spell in detail.get("spells", []):
-                    add("abilities", hero["heroId"] + "-" + spell["spellKey"], spell.get("name"), spell.get("abilityIconPath"),
-                        data={**spell, "ownerName": hero.get("title")}, description_source=detail_url)
-            except Exception as error:
-                errors.append({"category": "abilities", "id": hero["heroId"], "error": str(error)})
+    if "champions" in source_data:
+        hero_entries, hero_errors = collect_heroes(source_data["champions"])
+        for entry in hero_entries:
+            entries[(entry["category"], entry["id"], entry["variant"])] = entry
+        errors.extend(hero_errors)
     classic = source_data.get("classic-champions", {}).get("heroes", [])
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
         jobs = {pool.submit(metadata, BASE + "jade/js/heroes/" + str(h["heroId"]) + ".js"): h for h in classic}
@@ -281,36 +339,50 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--retry-failed", action="store_true")
     parser.add_argument("--metadata-only", action="store_true", help="只更新已有图标说明，不下载或改写图片")
+    parser.add_argument("--heroes-only", action="store_true", help="只更新已有英雄与技能名称、故事和属性，不下载图片")
     args = parser.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
     REPORTS.mkdir(exist_ok=True)
     report_path = REPORTS / "icon-download-report.json"
-    if args.metadata_only:
-        entries, errors = collect()
+    if args.metadata_only or args.heroes_only:
+        entries, errors = collect_heroes() if args.heroes_only else collect()
+        # 完整读取失败时不发布部分更新，保留上一次可用的离线资料。
+        if errors:
+            print(json.dumps({"sourceErrors": errors}, ensure_ascii=True), flush=True)
+            return 1
         lookup = {(x["category"], x["id"], x["variant"]): x for x in entries}
-        previous = json.loads(report_path.read_text(encoding="utf-8"))
+        previous = json.loads((report_path if report_path.exists() else ASSETS / "manifest.json").read_text(encoding="utf-8"))
         updated = 0
         missing = []
         for entry in previous["entries"]:
             match = lookup.get((entry["category"], entry["id"], entry["variant"]))
             if match is not None:
-                entry.update({key: match[key] for key in ["description", "descriptionSourceUrl"]})
+                entry.update({key: match[key] for key in ["name", "description", "descriptionSourceUrl"]})
                 updated += 1
-            elif entry["status"] == "Passed":
+            elif entry["status"] == "Passed" and (not args.heroes_only or entry["category"] in {"champions", "abilities"}):
                 missing.append({"category": entry["category"], "id": entry["id"], "variant": entry["variant"]})
         passed = [x for x in previous["entries"] if x["status"] == "Passed"]
+        available = {(x["category"], x["id"], x["variant"]) for x in passed}
+        missing.extend({"category": x["category"], "id": x["id"], "variant": x["variant"]} for x in entries if (x["category"], x["id"], x["variant"]) not in available)
+        if missing and (not args.heroes_only or any(x["category"] == "champions" for x in missing)):
+            print(json.dumps({"missingLocalIcons": missing}, ensure_ascii=True), flush=True)
+            return 1
         report_path.write_text(json.dumps(previous, ensure_ascii=False, indent=2), encoding="utf-8")
         (ASSETS / "manifest.json").write_text(json.dumps({"sourcePage": previous["sourcePage"], "entries": passed}, ensure_ascii=False, indent=2), encoding="utf-8")
         result = {"updated": updated, "availableIcons": len(passed), "sourceErrors": errors, "missingDescriptions": missing}
         (REPORTS / "icon-description-update.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(result, ensure_ascii=True), flush=True)
-        return 1 if errors or missing else 0
+        # 技能图片缺失不应阻止完整英雄文字资料更新；该技能仍包含在所属英雄说明中。
+        return 1 if errors or (missing and not args.heroes_only) else 0
     if args.retry_failed:
         previous = json.loads(report_path.read_text(encoding="utf-8"))
         entries = previous["entries"]
         errors = previous["sourceErrors"]
     else:
         entries, errors = collect()
+    if errors:
+        print(json.dumps({"sourceErrors": errors}, ensure_ascii=True), flush=True)
+        return 1
     print(f"CATALOG {len(entries)} icons; sourceErrors={len(errors)}", flush=True)
     results = []
     # 每个任务拥有不同文件，最多八个入站下载；输出清单仍按固定顺序整理。

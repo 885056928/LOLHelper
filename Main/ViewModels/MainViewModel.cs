@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using LCU_API;
+using Main.Assets;
 
 namespace Main.ViewModels;
 
@@ -334,7 +335,7 @@ public sealed class MainViewModel : ObservableObject
                     token.ThrowIfCancellationRequested();
                     var selectedGameId = SelectedPersonalMatch?.GameId;
                     PersonalMatches.Clear();
-                    foreach (var match in history) PersonalMatches.Add(match);
+                    foreach (var match in history) PersonalMatches.Add(match with { ChampionName = GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName) });
                     NotifyPersonalSummary(selectedGameId);
                     PersonalState = history.Count == 0 ? "暂无个人战绩。" : $"最近 {history.Count} 局 · 全部模式 · 时间为北京时间";
                 }

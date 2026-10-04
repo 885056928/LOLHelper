@@ -8,7 +8,7 @@
         <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Result}" Style="{StaticResource ResultText}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
       </DataGridTemplateColumn>
       <DataGridTemplateColumn Header="英雄" Width="150" SortMemberPath="ChampionName">
-        <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><views:GameIcon IconId="{Binding ChampionId}" Width="26" Height="26" Margin="0,0,6,0" /><TextBlock Text="{Binding ChampionName}" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
+        <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><views:GameIcon IconId="{Binding ChampionId}" Width="26" Height="26" Margin="0,0,6,0" /><TextBlock Text="{Binding ChampionName}" MaxWidth="110" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChampionName}" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
       </DataGridTemplateColumn>
       <DataGridTextColumn Header="模式" Binding="{Binding Mode}" Width="110" />
       <DataGridTextColumn Header="K / D / A" Binding="{Binding Kda}" Width="108" />

@@ -43,7 +43,8 @@ internal static class PersonalPageTests
         var bar = (ProgressBar)window.FindName("ProfileExperienceBar");
         var list = (ListBox)window.FindName("PersonalMatchList");
         var view = (Views.MatchDetailsView)window.FindName("PersonalMatchDetails");
-        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.DataBind);
+        // 未显示的测试窗口也要完成继承上下文及绑定调度，不能在同优先级回调之前读取初值。
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         SelfTests.Equal(BindingOperations.GetBinding(bar, ProgressBar.ValueProperty)?.Mode, BindingMode.OneWay, "经验条只读绑定避免回写异常");
         SelfTests.Equal(bar.Value, 64d, "实际主页显示演示经验");
         SelfTests.Equal(list.Items.Count, 15, "左侧展示全部十五局");

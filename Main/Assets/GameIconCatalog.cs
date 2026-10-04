@@ -45,6 +45,8 @@ public static class GameIconCatalog
         return entries;
     }
 
+    public static string ChampionName(int id, string fallback) => Find("champions", id)?.Name ?? fallback;
+
     public static GameIcon? Find(string category, object? id)
     {
         var text = id?.ToString();

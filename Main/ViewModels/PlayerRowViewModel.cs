@@ -17,7 +17,7 @@ public sealed class PlayerRowViewModel(RosterMember member) : ObservableObject
     public string Initial => StringInfo.GetNextTextElement(Name);
     public string Team => Member.Team;
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
-    public string Champion { get => _champion; set => Set(ref _champion, value); }
+    public string Champion { get => _champion; set => Set(ref _champion, Main.Assets.GameIconCatalog.ChampionName(Member.ChampionId, value)); }
     public string HistoryState { get => _historyState; set => Set(ref _historyState, value); }
     public ObservableCollection<MatchRecord> Matches { get; } = [];
     public string Summary => Matches.Count == 0 ? "暂无可用战绩" : Summarize(Matches);
@@ -33,7 +33,8 @@ public sealed class PlayerRowViewModel(RosterMember member) : ObservableObject
     public void SetHistory(IReadOnlyList<MatchRecord> matches)
     {
         Matches.Clear();
-        foreach (var match in matches) Matches.Add(match);
+        // 战绩使用该场英雄 ID，与玩家当前选择的英雄分别解析。
+        foreach (var match in matches) Matches.Add(match with { ChampionName = Main.Assets.GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName) });
         HistoryState = matches.Count == 0 ? "没有可用的历史记录" : $"已读取 {matches.Count} 局 · 全部模式";
         OnPropertyChanged(nameof(Summary));
     }

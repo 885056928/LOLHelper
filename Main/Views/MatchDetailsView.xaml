@@ -9,7 +9,7 @@
         <DataGrid.Columns>
           <DataGridTextColumn Header="队伍" Binding="{Binding Team}" Width="54" ElementStyle="{StaticResource DetailCellText}" />
           <DataGridTemplateColumn Header="玩家" Width="166"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" ToolTip="{Binding DisplayName}" TextTrimming="CharacterEllipsis" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="英雄" Width="115"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><views:GameIcon IconId="{Binding Record.ChampionId}" Margin="0,0,6,0" /><TextBlock Text="{Binding Record.ChampionName}" TextTrimming="CharacterEllipsis" MaxWidth="70" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="英雄" Width="175"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel Orientation="Horizontal"><views:GameIcon IconId="{Binding Record.ChampionId}" Margin="0,0,6,0" /><TextBlock Text="{Binding Record.ChampionName}" ToolTip="{Binding Record.ChampionName}" TextTrimming="CharacterEllipsis" MaxWidth="130" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
           <DataGridTextColumn Header="胜负" Binding="{Binding Record.Result}" Width="48" ElementStyle="{StaticResource DetailCellText}" />
           <DataGridTextColumn Header="K / D / A" Binding="{Binding Record.Kda}" Width="106" ElementStyle="{StaticResource DetailCellText}" />
           <DataGridTextColumn Header="补刀" Binding="{Binding Record.CreepScore}" Width="52" ElementStyle="{StaticResource DetailCellText}" />
