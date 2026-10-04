@@ -30,15 +30,17 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
             {
                 // 演示全员详情单独生成，并明确标注；不会补进真实接口缺失的字段。
                 details = new MatchDetails(match.GameId, Enumerable.Range(0, 10).Select(i =>
-                    new MatchPlayer(i < 5 ? "队友" : "对手", i < 5 ? 100 : 200, $"演示玩家{i + 1}#演示", i == 0,
-                        match with { ChampionId = new[] { 103, 64, 89, 145, 516 }[i % 5], Kills = 4 + i,
-                            Deaths = 2 + i % 4, Assists = 8 + i, Win = i < 5 }, 12500 + i * 1800, 11000 + i * 650)).ToArray());
+                    new MatchPlayer(i < 5 ? "队友" : "对手", i < 5 ? 100 : 200, i == 0 ? self?.Name ?? "演示玩家1#演示" : $"演示玩家{i + 1}#演示", i == 0,
+                        // 本人的演示配置必须与左侧所选战绩一致，不能显示相反胜负或另一份 KDA。
+                        i == 0 ? match : match with { ChampionId = new[] { 103, 64, 89, 145, 516 }[i % 5], Kills = 4 + i,
+                            Deaths = 2 + i % 4, Assists = 8 + i, Win = i < 5 ? match.Win : match.Win is { } win ? !win : null },
+                        12500 + i * 1800, 11000 + i * 650)).ToArray());
             }
             else
             {
                 var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
                 if (connection is null) { State = "客户端未连接。请登录客户端后重新打开本局详情。"; return; }
-                // 详情窗口拥有自己的连接和取消令牌，关闭时等待释放，不受主界面阶段切换影响。
+                // 每份历史详情独立拥有连接，嵌入页切换与窗口关闭都由宿主取消并等待释放。
                 using var api = new LcuClient(connection);
                 var profile = self ?? await api.GetCurrentProfileAsync(token);
                 details = await api.GetMatchDetailsAsync(match.GameId, profile, token);
@@ -56,7 +58,7 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
         }
         catch (Exception ex)
         {
-            State = MainViewModel.FriendlyError(ex) + " 关闭后重新打开本局详情可重试。";
+            State = MainViewModel.FriendlyError(ex) + " 可重新读取或重新打开本局详情重试。";
         }
         finally { IsLoading = false; }
     }

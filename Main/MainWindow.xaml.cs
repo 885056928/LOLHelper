@@ -73,6 +73,7 @@ public partial class MainWindow : Window
         {
             await _lifetime.CancelAsync();
             await _monitor;
+            await _viewModel.StopPersonalDetailsAsync();
         }
         finally
         {

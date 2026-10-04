@@ -34,6 +34,11 @@ public sealed class MainViewModel : ObservableObject
     private bool _demo;
     private int _selectedPage;
     private PlayerRowViewModel? _selectedPlayer;
+    private MatchRecord? _selectedPersonalMatch;
+    private MatchDetailsViewModel? _personalDetails;
+    private CancellationTokenSource? _personalDetailsCancellation;
+    private Task _personalDetailsTask = Task.CompletedTask;
+    private bool _personalDetailsStopped;
 
     public string ConnectionStatus { get => _connectionStatus; private set => Set(ref _connectionStatus, value); }
     public string Notice { get => _notice; private set => Set(ref _notice, value); }
@@ -46,7 +51,33 @@ public sealed class MainViewModel : ObservableObject
     public string LastUpdated { get => _lastUpdated; private set => Set(ref _lastUpdated, value); }
     public bool AutoAcceptEnabled { get => _autoAcceptEnabled; set => Set(ref _autoAcceptEnabled, value); }
     public bool IsLoading { get => _isLoading; private set => Set(ref _isLoading, value); }
-    public int SelectedPage { get => _selectedPage; set => Set(ref _selectedPage, value); }
+    public int SelectedPage
+    {
+        get => _selectedPage;
+        set
+        {
+            if (!Set(ref _selectedPage, value)) return;
+            if (value == 1 && SelectedPersonalMatch is null) SelectedPersonalMatch = PersonalMatches.FirstOrDefault();
+        }
+    }
+    private bool HasExperienceCounts => _profile?.XpSinceLastLevel is >= 0 && _profile.XpUntilNextLevel is > 0 &&
+        _profile.XpSinceLastLevel <= _profile.XpUntilNextLevel;
+    public bool HasProfileExperience => HasExperienceCounts || _profile?.PercentCompleteForNextLevel is >= 0 and <= 100;
+    public double ProfileExperiencePercent => HasExperienceCounts ? _profile!.XpSinceLastLevel!.Value * 100.0 / _profile.XpUntilNextLevel!.Value :
+        _profile?.PercentCompleteForNextLevel ?? 0;
+    public string ProfileExperienceText => HasExperienceCounts
+        ? $"经验 {_profile!.XpSinceLastLevel:N0} / {_profile.XpUntilNextLevel:N0} · {ProfileExperiencePercent:0.#}%"
+        : HasProfileExperience ? $"经验进度 {ProfileExperiencePercent:0.#}%" : _profile is null ? "连接客户端后读取经验" : "客户端未提供经验进度";
+    public MatchRecord? SelectedPersonalMatch
+    {
+        get => _selectedPersonalMatch;
+        set
+        {
+            if (!Set(ref _selectedPersonalMatch, value)) return;
+            ReloadPersonalDetails();
+        }
+    }
+    public MatchDetailsViewModel? PersonalDetails { get => _personalDetails; private set => Set(ref _personalDetails, value); }
     public string PhaseText => PhaseLabel(_phase);
     public bool IsInChampionSelect => _phase == "ChampSelect";
     public string AlliesLabel => Allies.FirstOrDefault()?.Member.Team == "蓝方" ? "蓝方（本人队伍未确定）" : "队友";
@@ -84,6 +115,7 @@ public sealed class MainViewModel : ObservableObject
     public ICommand NavigateCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand SelectPlayerCommand { get; }
+    public ICommand RetryPersonalDetailsCommand { get; }
     #endregion
 
     #region 方法
@@ -92,6 +124,7 @@ public sealed class MainViewModel : ObservableObject
         NavigateCommand = new RelayCommand(x => { if (int.TryParse(x?.ToString(), out var page)) SelectedPage = page; });
         RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
         SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
+        RetryPersonalDetailsCommand = new RelayCommand(_ => { if (SelectedPersonalMatch is not null) ReloadPersonalDetails(); });
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -109,7 +142,10 @@ public sealed class MainViewModel : ObservableObject
                     await StopContentAsync();
                     _api?.Dispose();
                     _api = null;
+                    SelectedPersonalMatch = null;
+                    await StopPersonalDetailsAsync();
                     _profile = null;
+                    NotifyExperience();
                     ProfileIcon = null;
                     ProfileIconStatus = "连接客户端后读取头像";
                     _rosterSignature = "";
@@ -130,9 +166,11 @@ public sealed class MainViewModel : ObservableObject
         {
             ApplyGamePhase("None");
             await StopContentAsync();
+            await StopPersonalDetailsAsync();
             _api?.Dispose();
             _api = null;
             _profile = null;
+            NotifyExperience();
             ProfileIcon = null;
             ProfileIconStatus = "连接客户端后读取头像";
         }
@@ -158,6 +196,8 @@ public sealed class MainViewModel : ObservableObject
         {
             // 同一个客户端可能切换账号；等待旧读取结束后清除旧账号内容，避免混用身份与统计。
             await StopContentAsync();
+            SelectedPersonalMatch = null;
+            await StopPersonalDetailsAsync();
             PersonalMatches.Clear();
             NotifyPersonalSummary();
             _rosterSignature = "";
@@ -220,10 +260,12 @@ public sealed class MainViewModel : ObservableObject
 
     internal bool ApplyProfile(PlayerProfile profile)
     {
+        _personalDetailsStopped = false;
         var iconChanged = _profile is null || _profile.Puuid != profile.Puuid || _profile.ProfileIconId != profile.ProfileIconId;
         _profile = profile;
         ProfileName = profile.Name;
         ProfileLevel = $"等级 {profile.Level}";
+        NotifyExperience();
         if (iconChanged)
         {
             // 账号或头像 ID 变化时立即撤下旧图，不能暂时显示另一个账号或最近英雄的图片。
@@ -290,9 +332,10 @@ public sealed class MainViewModel : ObservableObject
                 {
                     var history = await api.GetHistoryAsync(_profile!, token);
                     token.ThrowIfCancellationRequested();
+                    var selectedGameId = SelectedPersonalMatch?.GameId;
                     PersonalMatches.Clear();
                     foreach (var match in history) PersonalMatches.Add(match);
-                    NotifyPersonalSummary();
+                    NotifyPersonalSummary(selectedGameId);
                     PersonalState = history.Count == 0 ? "暂无个人战绩。" : $"最近 {history.Count} 局 · 全部模式 · 时间为北京时间";
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { PersonalState = FriendlyError(ex) + " 点击刷新重试。"; }
@@ -339,11 +382,14 @@ public sealed class MainViewModel : ObservableObject
         _contentRefreshesPersonal = false;
     }
 
-    private void NotifyPersonalSummary()
+    private void NotifyPersonalSummary(long? selectedGameId = null)
     {
         OnPropertyChanged(nameof(PersonalSummary));
         OnPropertyChanged(nameof(PersonalCount));
         OnPropertyChanged(nameof(PersonalWinRate));
+        // 隐藏的战绩列表也会因刷新清空选择；按 GameId 恢复，返回页面时仍查看原场次。
+        if (SelectedPage == 1 || selectedGameId is not null)
+            SelectedPersonalMatch = PersonalMatches.FirstOrDefault(x => x.GameId == (selectedGameId ?? SelectedPersonalMatch?.GameId)) ?? PersonalMatches.FirstOrDefault();
     }
 
     private void NotifyTeamLabels()
@@ -353,6 +399,47 @@ public sealed class MainViewModel : ObservableObject
     }
 
     internal MatchDetailsViewModel CreateMatchDetails(MatchRecord match) => new(match, _profile, _demo);
+
+    private void NotifyExperience()
+    {
+        OnPropertyChanged(nameof(HasProfileExperience));
+        OnPropertyChanged(nameof(ProfileExperiencePercent));
+        OnPropertyChanged(nameof(ProfileExperienceText));
+    }
+
+    private void ReloadPersonalDetails()
+    {
+        if (_personalDetailsStopped) return;
+        var previousTask = _personalDetailsTask;
+        var previousCancellation = _personalDetailsCancellation;
+        var cancellation = new CancellationTokenSource();
+        _personalDetailsCancellation = cancellation;
+        PersonalDetails = SelectedPersonalMatch is { } match ? CreateMatchDetails(match) : null;
+        // 立即切换右侧内容，旧读取的结果只能留在旧 ViewModel，不能覆盖新选择。
+        _personalDetailsTask = LoadPersonalDetailsAsync(PersonalDetails, previousTask, previousCancellation, cancellation);
+    }
+
+    private async Task LoadPersonalDetailsAsync(MatchDetailsViewModel? details, Task previousTask,
+        CancellationTokenSource? previousCancellation, CancellationTokenSource cancellation)
+    {
+        if (previousCancellation is not null) await previousCancellation.CancelAsync();
+        await previousTask;
+        previousCancellation?.Dispose();
+        // 快速连续选择时，排队中的过期详情不再发出请求。
+        if (cancellation.IsCancellationRequested || !ReferenceEquals(PersonalDetails, details)) return;
+        if (details is not null) await details.LoadAsync(cancellation.Token);
+    }
+
+    internal async Task StopPersonalDetailsAsync()
+    {
+        // 停止期间不允许界面继续排入读取，防止关闭等待中产生失去所有权的新任务。
+        _personalDetailsStopped = true;
+        if (_personalDetailsCancellation is not null) await _personalDetailsCancellation.CancelAsync();
+        await _personalDetailsTask;
+        _personalDetailsCancellation?.Dispose();
+        _personalDetailsCancellation = null;
+        _personalDetailsTask = Task.CompletedTask;
+    }
 
     internal static string FriendlyError(Exception ex) => ex switch
     {
@@ -393,8 +480,8 @@ public sealed class MainViewModel : ObservableObject
         AutoAcceptEnabled = false;
         ConnectionStatus = "演示数据";
         Notice = "演示模式：不连接客户端，也不接受对局。";
-        ProfileName = "峡谷观察员#演示";
-        ProfileLevel = "等级 128";
+        ApplyProfile(new PlayerProfile(1, "demo-0", "峡谷观察员#演示", 128, 0)
+            { XpSinceLastLevel = 1920, XpUntilNextLevel = 3000, PercentCompleteForNextLevel = 64 });
         ProfileIcon = null;
         ProfileIconStatus = "演示模式未读取真实头像";
         Rank = "单双排  翡翠 II · 62 LP    /    灵活排位  黄金 I · 38 LP";

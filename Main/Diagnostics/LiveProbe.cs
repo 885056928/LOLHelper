@@ -33,6 +33,10 @@ internal static class LiveProbe
         return JsonSerializer.Serialize(new { Status = "Passed", Phase = phase, HistoryCount = history.Count,
             ProfileIconLoaded = profileIcon is not null, ProfileIconWidth = profileIcon?.PixelWidth ?? 0,
             ProfileIconHeight = profileIcon?.PixelHeight ?? 0,
+            ProfileExperienceAvailable = profileModel.HasProfileExperience,
+            ProfileExperiencePercent = profileModel.ProfileExperiencePercent,
+            ExperienceMatchesClientPercent = player.PercentCompleteForNextLevel is { } clientPercent
+                ? (bool?)(Math.Abs(profileModel.ProfileExperiencePercent - clientPercent) <= 1) : null,
             RosterCount = roster.Count, AnonymousCount = roster.Count(x => x.IsAnonymous),
             MatchesWithItems = history.Count(x => x.ItemIds.Count > 0), MatchesWithPerks = history.Count(x => x.PerkIds.Count > 0),
             DetailPlayerCount = details?.Players.Count ?? 0,

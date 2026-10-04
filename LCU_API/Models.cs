@@ -1,6 +1,11 @@
 namespace LCU_API;
 
-public sealed record PlayerProfile(long SummonerId, string Puuid, string Name, int Level, int ProfileIconId);
+public sealed record PlayerProfile(long SummonerId, string Puuid, string Name, int Level, int ProfileIconId)
+{
+    public long? XpSinceLastLevel { get; init; }
+    public long? XpUntilNextLevel { get; init; }
+    public int? PercentCompleteForNextLevel { get; init; }
+}
 public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int ChampionId, string ChampionName,
     int QueueId, string Mode, bool? Win, int Kills, int Deaths, int Assists, int CreepScore, int DurationSeconds)
 {

@@ -130,7 +130,22 @@ public static class LcuJson
     }
 
     public static PlayerProfile ParseProfile(JsonElement root) => new(Number(root, "summonerId"), Text(root, "puuid"),
-        RiotName(root), (int)Number(root, "summonerLevel"), (int)Number(root, "profileIconId"));
+        RiotName(root), (int)Number(root, "summonerLevel"), (int)Number(root, "profileIconId"))
+    {
+        // 缺失经验与真实零经验必须区分，不能把旧客户端未提供的字段显示成 0%。
+        XpSinceLastLevel = OptionalNonNegativeNumber(root, "xpSinceLastLevel"),
+        XpUntilNextLevel = OptionalNonNegativeNumber(root, "xpUntilNextLevel"),
+        PercentCompleteForNextLevel = OptionalNonNegativeNumber(root, "percentCompleteForNextLevel") is { } percent && percent <= 100 ? (int)percent : null
+    };
+
+    private static long? OptionalNonNegativeNumber(JsonElement root, string name)
+    {
+        var value = Get(root, name);
+        if ((value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number)) ||
+            (value.ValueKind == JsonValueKind.String && long.TryParse(value.GetString(), out number)))
+            return number >= 0 ? number : null;
+        return null;
+    }
 
     public static string RiotName(JsonElement root)
     {
