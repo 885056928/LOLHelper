@@ -41,7 +41,13 @@
             <StackPanel HorizontalAlignment="Center">
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Border Width="72" Height="72" CornerRadius="36" BorderBrush="{StaticResource TextBrush}" BorderThickness="1" Padding="5">
-                  <views:GameIcon IconId="{Binding ProfileChampionId}" Width="60" Height="60" ToolTip="最近使用的英雄"><views:GameIcon.Clip><EllipseGeometry Center="30,30" RadiusX="30" RadiusY="30" /></views:GameIcon.Clip></views:GameIcon>
+                  <Grid Width="60" Height="60" ToolTip="{Binding ProfileIconStatus}" AutomationProperties.Name="召唤师头像">
+                    <Grid.Clip><EllipseGeometry Center="30,30" RadiusX="30" RadiusY="30" /></Grid.Clip>
+                    <TextBlock Text="头像" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                      <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding ProfileIcon}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                    <Image x:Name="ProfileAvatarImage" Source="{Binding ProfileIcon}" Stretch="UniformToFill" />
+                  </Grid>
                 </Border>
                 <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
                   <TextBlock Text="{Binding ProfileName}" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="600" />

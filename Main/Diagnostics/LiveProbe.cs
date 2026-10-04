@@ -18,6 +18,12 @@ internal static class LiveProbe
         var phase = await api.GetPhaseAsync(timeout.Token);
         stage = "读取个人资料";
         var player = await api.GetCurrentProfileAsync(timeout.Token);
+        stage = "读取召唤师头像";
+        var profileModel = new ViewModels.MainViewModel();
+        profileModel.ApplyProfile(player);
+        // 复用界面的解码流程；诊断只记录结果和尺寸，不保存头像或账号标识。
+        await profileModel.LoadProfileIconAsync(api, player, timeout.Token);
+        var profileIcon = profileModel.ProfileIcon as System.Windows.Media.Imaging.BitmapSource;
         stage = "读取最近战绩";
         var history = await api.GetHistoryAsync(player, timeout.Token);
         stage = "读取队伍";
@@ -25,6 +31,8 @@ internal static class LiveProbe
         stage = "读取历史对局全员详情";
         var details = history.Count > 0 ? await api.GetMatchDetailsAsync(history[0].GameId, player, timeout.Token) : null;
         return JsonSerializer.Serialize(new { Status = "Passed", Phase = phase, HistoryCount = history.Count,
+            ProfileIconLoaded = profileIcon is not null, ProfileIconWidth = profileIcon?.PixelWidth ?? 0,
+            ProfileIconHeight = profileIcon?.PixelHeight ?? 0,
             RosterCount = roster.Count, AnonymousCount = roster.Count(x => x.IsAnonymous),
             MatchesWithItems = history.Count(x => x.ItemIds.Count > 0), MatchesWithPerks = history.Count(x => x.PerkIds.Count > 0),
             DetailPlayerCount = details?.Players.Count ?? 0,

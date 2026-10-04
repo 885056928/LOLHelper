@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Net;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using LCU_API;
 
 namespace Main.ViewModels;
@@ -13,6 +16,7 @@ public sealed class MainViewModel : ObservableObject
     private PlayerProfile? _profile;
     private CancellationTokenSource? _contentCancellation;
     private Task _contentTask = Task.CompletedTask;
+    private bool _contentRefreshesPersonal;
     private bool _refreshRequested;
     private string _rosterSignature = "";
     private string _phase = "None";
@@ -20,6 +24,8 @@ public sealed class MainViewModel : ObservableObject
     private string _notice = "请打开英雄联盟客户端，程序会自动连接。";
     private string _profileName = "等待登录";
     private string _profileLevel = "—";
+    private ImageSource? _profileIcon;
+    private string _profileIconStatus = "连接客户端后读取头像";
     private string _rank = "等待读取段位";
     private string _personalState = "连接客户端后显示个人最近15局。";
     private string _lastUpdated = "尚未读取";
@@ -33,6 +39,8 @@ public sealed class MainViewModel : ObservableObject
     public string Notice { get => _notice; private set => Set(ref _notice, value); }
     public string ProfileName { get => _profileName; private set => Set(ref _profileName, value); }
     public string ProfileLevel { get => _profileLevel; private set => Set(ref _profileLevel, value); }
+    public ImageSource? ProfileIcon { get => _profileIcon; private set => Set(ref _profileIcon, value); }
+    public string ProfileIconStatus { get => _profileIconStatus; private set => Set(ref _profileIconStatus, value); }
     public string Rank { get => _rank; private set => Set(ref _rank, value); }
     public string PersonalState { get => _personalState; private set => Set(ref _personalState, value); }
     public string LastUpdated { get => _lastUpdated; private set => Set(ref _lastUpdated, value); }
@@ -47,7 +55,6 @@ public sealed class MainViewModel : ObservableObject
         _phase is "GameStart" or "InProgress" or "Reconnect" ? "展示双方可见玩家 · 全部模式最近15局 · 点击玩家查看明细" : "进入选人或加载阶段后自动读取队伍。";
     public string PersonalSummary => PersonalMatches.Count == 0 ? "暂无可用战绩" : PlayerRowViewModel.Summarize(PersonalMatches);
     public int PersonalCount => PersonalMatches.Count;
-    public int ProfileChampionId => PersonalMatches.FirstOrDefault()?.ChampionId ?? 0;
     public IconLibraryViewModel IconLibrary { get; } = new();
     public string PersonalWinRate
     {
@@ -103,6 +110,8 @@ public sealed class MainViewModel : ObservableObject
                     _api?.Dispose();
                     _api = null;
                     _profile = null;
+                    ProfileIcon = null;
+                    ProfileIconStatus = "连接客户端后读取头像";
                     _rosterSignature = "";
                     Allies.Clear();
                     Enemies.Clear();
@@ -123,6 +132,9 @@ public sealed class MainViewModel : ObservableObject
             await StopContentAsync();
             _api?.Dispose();
             _api = null;
+            _profile = null;
+            ProfileIcon = null;
+            ProfileIconStatus = "连接客户端后读取头像";
         }
     }
 
@@ -133,9 +145,7 @@ public sealed class MainViewModel : ObservableObject
             var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
             if (connection is null) { ConnectionStatus = "等待客户端"; return; }
             _api = new LcuClient(connection, _acceptance);
-            _profile = await _api.GetCurrentProfileAsync(token);
-            ProfileName = _profile.Name;
-            ProfileLevel = $"等级 {_profile.Level}";
+            ApplyProfile(await _api.GetCurrentProfileAsync(token));
             PersonalMatches.Clear();
             NotifyPersonalSummary();
             _refreshRequested = true;
@@ -153,9 +163,7 @@ public sealed class MainViewModel : ObservableObject
             _rosterSignature = "";
             _refreshRequested = true;
         }
-        _profile = currentProfile;
-        ProfileName = currentProfile.Name;
-        ProfileLevel = $"等级 {currentProfile.Level}";
+        var profileIconChanged = ApplyProfile(currentProfile);
         var phaseChanged = phase != _phase;
         if (phaseChanged)
         {
@@ -176,10 +184,12 @@ public sealed class MainViewModel : ObservableObject
         var signature = phase is "ChampSelect" or "GameStart" or "InProgress" or "Reconnect"
             ? string.Join('|', roster.Select(x => $"{x.Team}:{x.Slot}:{x.SummonerId}:{x.Puuid}:{x.IsAnonymous}:{x.Name}")) : "";
         var changed = signature != _rosterSignature;
-        if (changed || _refreshRequested)
+        if (changed || _refreshRequested || profileIconChanged)
         {
+            // 头像或名单变化中断数据任务时，接续原本需要读取的个人及队伍战绩。
+            var resumeContent = !_contentTask.IsCompleted;
+            var force = _refreshRequested || (_contentRefreshesPersonal && resumeContent);
             await StopContentAsync();
-            var force = _refreshRequested;
             _refreshRequested = false;
             _rosterSignature = signature;
             if (changed || phaseChanged)
@@ -196,7 +206,10 @@ public sealed class MainViewModel : ObservableObject
             }
             _contentCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
             // 保留任务所有权：阶段变化时先取消并等待旧任务，关闭时同样等待，避免过期数据覆盖。
-            _contentTask = LoadContentAsync(_api, Allies.Concat(Enemies).ToArray(), force, _contentCancellation.Token);
+            // 头像放在既有受控数据任务中读取，不阻塞自动接受轮询；仅换头像时不重读战绩。
+            var rows = changed || force || resumeContent ? Allies.Concat(Enemies).ToArray() : [];
+            _contentRefreshesPersonal = force;
+            _contentTask = LoadContentAsync(_api, rows, force, force || profileIconChanged || ProfileIcon is null, _contentCancellation.Token);
         }
         foreach (var member in roster)
         {
@@ -205,13 +218,70 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private async Task LoadContentAsync(LcuClient api, PlayerRowViewModel[] rows, bool refreshPersonal, CancellationToken token)
+    internal bool ApplyProfile(PlayerProfile profile)
+    {
+        var iconChanged = _profile is null || _profile.Puuid != profile.Puuid || _profile.ProfileIconId != profile.ProfileIconId;
+        _profile = profile;
+        ProfileName = profile.Name;
+        ProfileLevel = $"等级 {profile.Level}";
+        if (iconChanged)
+        {
+            // 账号或头像 ID 变化时立即撤下旧图，不能暂时显示另一个账号或最近英雄的图片。
+            ProfileIcon = null;
+            ProfileIconStatus = "正在读取召唤师头像";
+        }
+        return iconChanged;
+    }
+
+    internal async Task LoadProfileIconAsync(LcuClient api, PlayerProfile profile, CancellationToken token)
+    {
+        bool IsCurrent() => _profile?.Puuid == profile.Puuid && _profile.ProfileIconId == profile.ProfileIconId;
+        try
+        {
+            var bytes = await api.GetProfileIconAsync(profile.ProfileIconId, token);
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrent()) return;
+            if (bytes is null)
+            {
+                ProfileIcon = null;
+                ProfileIconStatus = "客户端未提供此头像，点击刷新数据重试。";
+                return;
+            }
+            using var stream = new MemoryStream(bytes);
+            var image = new BitmapImage();
+            image.BeginInit();
+            // 完整载入后释放流，图片只驻留内存，不保存账号头像或客户端凭据。
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrent()) return;
+            ProfileIcon = image;
+            ProfileIconStatus = "召唤师头像";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            // 图片资源失败只影响头像，不重置客户端连接或自动接受状态。
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrent()) return;
+            ProfileIcon = null;
+            ProfileIconStatus = "头像读取失败，点击刷新数据重试。";
+            System.Diagnostics.Debug.WriteLine($"召唤师头像读取失败：{ex.GetType().Name}");
+        }
+    }
+
+    private async Task LoadContentAsync(LcuClient api, PlayerRowViewModel[] rows, bool refreshPersonal, bool refreshProfileIcon, CancellationToken token)
     {
         IsLoading = true;
         try
         {
-            try { await api.LoadChampionsAsync(token); }
-            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Notice = "英雄名称暂不可用：" + FriendlyError(ex); }
+            if (refreshProfileIcon) await LoadProfileIconAsync(api, _profile!, token);
+            if (refreshPersonal || rows.Length > 0)
+            {
+                try { await api.LoadChampionsAsync(token); }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Notice = "英雄名称暂不可用：" + FriendlyError(ex); }
+            }
             if (refreshPersonal)
             {
                 try { Rank = await api.GetRankSummaryAsync(token); }
@@ -266,13 +336,13 @@ public sealed class MainViewModel : ObservableObject
         _contentCancellation?.Dispose();
         _contentCancellation = null;
         _contentTask = Task.CompletedTask;
+        _contentRefreshesPersonal = false;
     }
 
     private void NotifyPersonalSummary()
     {
         OnPropertyChanged(nameof(PersonalSummary));
         OnPropertyChanged(nameof(PersonalCount));
-        OnPropertyChanged(nameof(ProfileChampionId));
         OnPropertyChanged(nameof(PersonalWinRate));
     }
 
@@ -325,6 +395,8 @@ public sealed class MainViewModel : ObservableObject
         Notice = "演示模式：不连接客户端，也不接受对局。";
         ProfileName = "峡谷观察员#演示";
         ProfileLevel = "等级 128";
+        ProfileIcon = null;
+        ProfileIconStatus = "演示模式未读取真实头像";
         Rank = "单双排  翡翠 II · 62 LP    /    灵活排位  黄金 I · 38 LP";
         ApplyGamePhase(phase);
         var names = new[] { "峡谷观察员#演示", "向风而行#CN1", "拾光#CN2", "夏日海盐#CN3", "青空#CN4", "长夜星河#CN5", "云间来信#CN6", "独行的剑#CN7", "山川与风#CN8", "黎明之前#CN9" };

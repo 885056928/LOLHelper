@@ -9,6 +9,7 @@ internal static class SelfTests
 {
     public static async Task<string> RunAsync()
     {
+        await ProfileIconTests.RunAsync();
         using var history = JsonDocument.Parse("""
             {"games":{"games":[{"gameId":17,"gameCreation":1760000000000,"queueId":420,"gameDuration":1800,
             "participantIdentities":[{"participantId":1,"player":{"puuid":"other","summonerId":9}},{"participantId":2,"player":{"puuid":"self","summonerId":8}}],
@@ -203,6 +204,10 @@ internal static class SelfTests
         model.ApplyGamePhase("GameStart");
         Equal(model.IsInChampionSelect, false, "退出英雄选择立即关闭分析显示状态");
         var mainWindow = new MainWindow(model, demo: true);
+        var profileAvatar = mainWindow.FindName("ProfileAvatarImage") as System.Windows.Controls.Image
+            ?? throw new InvalidOperationException("个人概览必须显示召唤师头像，不能用最近英雄代替。");
+        Equal(System.Windows.Data.BindingOperations.GetBinding(profileAvatar, System.Windows.Controls.Image.SourceProperty)?.Path.Path,
+            "ProfileIcon", "概览头像绑定账号头像而非战绩英雄");
         mainWindow.Show();
         mainWindow.ApplyTemplate();
         var titleBar = (Views.WindowTitleBar)mainWindow.Template.FindName("WindowTitleBar", mainWindow);
@@ -235,7 +240,7 @@ internal static class SelfTests
         model.ApplyGamePhase("None");
         mainWindow.Hide();
         // 主窗口正常关闭会退出整个应用；自检在报告写入后由 App 统一退出。
-        return "PASS: 战绩归属、最近15局排序与全部模式、补刀、胜负、匿名保护、红方归属、自动接受开关即时关闭/阶段/去重/重连；本人装备/技能/符文解析、历史全员详情/身份顺序/队伍/缺失字段/重复编号；标题栏置顶/取消置顶/最大化/还原；选人独立分析窗口进入/退出/断连/去重/手动重开/共享数据；本地图标 ID 映射、效果说明及悬停绑定、详情选择更新、分类搜索、分页和缺图处理。";
+        return "PASS: 账号头像与最近英雄独立、无战绩/零 ID、头像和账号变更、缺失/失败/损坏、取消及过期响应保护；战绩归属、最近15局排序与全部模式、补刀、胜负、匿名保护、红方归属、自动接受开关即时关闭/阶段/去重/重连；本人装备/技能/符文解析、历史全员详情/身份顺序/队伍/缺失字段/重复编号；标题栏置顶/取消置顶/最大化/还原；选人独立分析窗口进入/退出/断连/去重/手动重开/共享数据；本地图标 ID 映射、效果说明及悬停绑定、详情选择更新、分类搜索、分页和缺图处理。";
     }
 
     internal static void Equal<T>(T actual, T expected, string name)

@@ -69,6 +69,17 @@ public sealed class LcuClient : IDisposable
     public async Task<PlayerProfile> GetCurrentProfileAsync(CancellationToken token = default)
         => LcuJson.ParseProfile((await ReadAsync("/lol-summoner/v1/current-summoner", "读取个人资料", token))!.Value);
 
+    /// <summary>从已认证的本机客户端读取召唤师头像；资源不存在时返回 null，其他 HTTP 错误保留失败原因。</summary>
+    public async Task<byte[]?> GetProfileIconAsync(int profileIconId, CancellationToken token = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(profileIconId);
+        // 头像与英雄使用不同资源目录，ID 为 0 也是有效头像，不能按英雄图标查找。
+        using var response = await _client.GetAsync($"/lol-game-data/assets/v1/profile-icons/{profileIconId}.jpg", token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        if (!response.IsSuccessStatusCode) throw new LcuApiException(response.StatusCode, "读取召唤师头像");
+        return await response.Content.ReadAsByteArrayAsync(token);
+    }
+
     public async Task<PlayerProfile> ResolvePlayerAsync(RosterMember member, CancellationToken token)
     {
         if (member.IsAnonymous) throw new InvalidOperationException("匿名玩家不能查询身份和战绩。");

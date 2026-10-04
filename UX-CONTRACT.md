@@ -12,6 +12,7 @@
 | 历史全员详情 | MatchDetailsViewModel / MatchDetailsWindow | 战绩展开区“查看全员”读取所选 GameId 的公开详情，按参与者编号归属身份与配置；关闭/Esc 取消并等待读取，独立连接不受实时阶段切换影响 |
 | 开关 | 原生 CheckBox | 自动接受默认开启，始终可关闭；仅 ReadyCheck 的本人未响应状态允许发送接受 |
 | 图标 | Views/GameIcon + Assets/GameIconCatalog | 仅加载已下载的本地 PNG，按类别与 ID 映射，Tooltip 显示名称及效果说明；空槽和缺图保留占位及提示 |
+| 账号头像 | MainViewModel.ProfileIcon / LcuClient.GetProfileIconAsync | 依照当前账号 profileIconId 从已认证的本机客户端读取，独立于战绩英雄；更换头像/账号自动更新，断连清空旧图；缺失、失败和演示显示占位及提示，刷新可重试；受控任务取消或身份变更后旧响应不得覆盖当前头像 |
 | 图标资料 | IconLibraryViewModel | 原生分类下拉与本地即时搜索，支持名称/部分 ID；每页 60 张，点击或方向键选择后显示完整说明，空结果清除旧说明，清除后搜索框恢复焦点 |
 | 滚动条 | Themes/Theme.xaml | 应用全局 ScrollBar 样式，保持可见与键盘可操作；各表格/队伍列表独立拥有滚动区域 |
 | 状态反馈 | MainViewModel.Notice / 每行 HistoryState | 固定顶部状态与局部错误；断连保留个人最后读取内容并说明连接状态，清除过期对局队伍 |
