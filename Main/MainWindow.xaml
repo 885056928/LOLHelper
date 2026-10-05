@@ -74,10 +74,7 @@
       </ScrollViewer>
       <Border Grid.Column="2" Style="{StaticResource Panel}" Margin="0,0,18,16" Visibility="{Binding SelectedPage, Converter={StaticResource PageVisibility}, ConverterParameter=1}">
         <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-          <TextBlock Text="个人战绩" FontSize="22" FontWeight="SemiBold" />
-          <TextBlock Grid.Row="1" Text="{Binding PersonalState}" Style="{StaticResource Caption}" Margin="0,8,0,16" />
-          <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="270" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="270" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
               <!-- 固定十个槽位，再按可用空间整体适配；不能通过隐藏滚动条裁掉后几条记录。 -->
