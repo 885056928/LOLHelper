@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Threading;
+using System.Windows;
+using System.Windows.Media;
 using LCU_API;
 using Main.ViewModels;
 
@@ -48,6 +50,9 @@ internal static class PersonalPageTests
         SelfTests.Equal(BindingOperations.GetBinding(bar, ProgressBar.ValueProperty)?.Mode, BindingMode.OneWay, "经验条只读绑定避免回写异常");
         SelfTests.Equal(bar.Value, 64d, "实际主页显示演示经验");
         SelfTests.Equal(list.Items.Count, 10, "左侧每页展示十条战绩");
+        SelfTests.Equal(ScrollViewer.GetVerticalScrollBarVisibility(list), ScrollBarVisibility.Disabled, "战绩列表不使用纵向滚动");
+        SelfTests.Equal(ScrollViewer.GetHorizontalScrollBarVisibility(list), ScrollBarVisibility.Disabled, "战绩列表不使用横向滚动");
+        SelfTests.Equal(view.FindName("TeamFit") is Viewbox, true, "全员详情按空间适配，完整展示全部玩家");
         SelfTests.Equal(ReferenceEquals(list.SelectedItem, model.SelectedPersonalMatch), true, "列表选择绑定当前战绩");
         SelfTests.Equal(ReferenceEquals(view.DataContext, model.PersonalDetails), true, "右侧绑定所选历史详情");
         SelfTests.Equal(model.PersonalDetails!.Players.Count, 10, "首次进入个人页读取全员");
@@ -117,6 +122,52 @@ internal static class PersonalPageTests
         model.SelectedPersonalMatch = model.PersonalMatches[3];
         SelfTests.Equal(ReferenceEquals(model.PersonalDetails, stoppedDetails), true, "停止后不再启动新的读取");
         await CheckPaginationAsync();
+        await CheckFullLayoutAsync();
+    }
+
+    private static async Task CheckFullLayoutAsync()
+    {
+        var model = new MainViewModel();
+        model.LoadDemo();
+        var window = new MainWindow(model, demo: true) { Opacity = 0 };
+        window.Show();
+        foreach (var (width, height) in new[] { (1250, 850), (1000, 850), (1000, 680) })
+        {
+            window.Width = width;
+            window.Height = height;
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            SelfTests.Equal(Math.Abs(window.ActualHeight - height) < 1, true, "窗口允许使用指定较矮高度，不能被最小高度强制扩大");
+            var list = (ListBox)window.FindName("PersonalMatchList");
+            var fit = (Viewbox)window.FindName("PersonalListFit");
+            for (var i = 0; i < list.Items.Count; i++)
+            {
+                var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(i);
+                var bounds = item.TransformToAncestor(fit).TransformBounds(new Rect(item.RenderSize));
+                SelfTests.Equal(bounds.Bottom <= fit.ActualHeight + 1, true, $"{width}宽度下第{i + 1}条战绩完全可见");
+                foreach (var text in Descendants(item).OfType<TextBlock>())
+                {
+                    var textBounds = text.TransformToAncestor(item).TransformBounds(new Rect(text.RenderSize));
+                    SelfTests.Equal(textBounds.Bottom <= item.ActualHeight + 1, true, "紧凑战绩卡片文字不在底部裁切");
+                }
+            }
+            var details = (Views.MatchDetailsView)window.FindName("PersonalMatchDetails");
+            var teams = (ItemsControl)details.FindName("TeamList");
+            var teamFit = (Viewbox)details.FindName("TeamFit");
+            var teamBounds = teams.TransformToAncestor(teamFit).TransformBounds(new Rect(teams.RenderSize));
+            SelfTests.Equal(teamBounds.Bottom <= teamFit.ActualHeight + 1 && teamBounds.Right <= teamFit.ActualWidth + 1, true, "全员战绩完整适配可用宽高");
+        }
+        window.Hide();
+        await model.StopPersonalDetailsAsync();
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var descendant in Descendants(child)) yield return descendant;
+        }
     }
 
     private static async Task CheckPaginationAsync()

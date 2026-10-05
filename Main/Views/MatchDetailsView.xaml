@@ -7,19 +7,19 @@
       <Style.Triggers><DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Foreground" Value="{StaticResource MatchVictoryBrush}" /></DataTrigger><DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Foreground" Value="{StaticResource MatchDefeatBrush}" /></DataTrigger></Style.Triggers>
     </Style>
     <Style x:Key="TeamPanel" TargetType="Border">
-      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="Margin" Value="0,0,0,12" />
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="Margin" Value="0,0,0,8" />
       <Style.Triggers><DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Background" Value="{StaticResource MatchVictoryBackgroundBrush}" /></DataTrigger><DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Background" Value="{StaticResource MatchDefeatBackgroundBrush}" /></DataTrigger></Style.Triggers>
     </Style>
     <!-- GameIcon 自带默认尺寸，通过 Viewbox 缩放保证紧凑图标尺寸，同时保留原有悬停说明。 -->
     <DataTemplate x:Key="MatchPlayerRow">
-      <Border Padding="6,4" BorderThickness="2,0,0,0" MinHeight="46" ToolTip="{Binding DisplayName}">
+      <Border Padding="6,2" BorderThickness="2,0,0,0" MinHeight="40" ToolTip="{Binding DisplayName}">
         <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="Transparent" /><Style.Triggers><DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource WarningBrush}" /><Setter Property="Background" Value="{StaticResource BackgroundBrush}" /></DataTrigger></Style.Triggers></Style></Border.Style>
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="190*" /><ColumnDefinition Width="240*" /><ColumnDefinition Width="95*" /><ColumnDefinition Width="65*" /><ColumnDefinition Width="85*" /><ColumnDefinition Width="45*" /></Grid.ColumnDefinitions>
           <Grid Margin="0,0,6,0"><Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Viewbox Width="34" Height="34" Stretch="Uniform"><views:GameIcon IconId="{Binding Record.ChampionId}" /></Viewbox>
             <ItemsControl Grid.Column="1" ItemsSource="{Binding Record.SpellIds}" VerticalAlignment="Center"><ItemsControl.ItemTemplate><DataTemplate><Viewbox Width="14" Height="14" Margin="0,1" Stretch="Uniform"><views:GameIcon Category="summoner-spells" IconId="{Binding}" /></Viewbox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0,0,0"><TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Record.ChampionName}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" /><TextBlock Text="本人" Foreground="{StaticResource WarningBrush}" FontSize="10"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0,0,0"><TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" /><DockPanel LastChildFill="True"><TextBlock Text="本人" DockPanel.Dock="Right" Margin="4,0,0,0" Foreground="{StaticResource WarningBrush}" FontSize="10"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Record.ChampionName}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" /></DockPanel></StackPanel>
           </Grid>
           <WrapPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
             <ItemsControl ItemsSource="{Binding Record.ItemIds}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Viewbox Width="18" Height="18" Margin="0,1,2,1" Stretch="Uniform"><views:GameIcon Category="items" IconId="{Binding}" /></Viewbox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
@@ -50,12 +50,13 @@
       </WrapPanel>
     </DockPanel>
     <TextBlock Grid.Row="1" Text="{Binding State}" Style="{StaticResource Caption}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
-    <ScrollViewer x:Name="TeamScroll" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="历史对局双方战绩，支持横向和纵向滚动">
-      <ItemsControl x:Name="TeamList" ItemsSource="{Binding Teams}" MinWidth="736" Width="{Binding ViewportWidth, ElementName=TeamScroll, Mode=OneWay}" HorizontalAlignment="Left">
+    <!-- 全员表格按可用宽高整体缩放，保留所有返回的玩家与配置，不裁切或分页队伍。 -->
+    <Viewbox x:Name="TeamFit" Grid.Row="2" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" AutomationProperties.Name="历史对局双方战绩，全部玩家完整显示">
+      <ItemsControl x:Name="TeamList" ItemsSource="{Binding Teams}" Width="736" HorizontalAlignment="Left">
         <ItemsControl.ItemTemplate><DataTemplate>
           <Border Style="{StaticResource TeamPanel}">
             <StackPanel>
-              <Grid Margin="8,0,6,0" Height="36">
+              <Grid Margin="8,0,6,0" Height="30">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="190*" /><ColumnDefinition Width="240*" /><ColumnDefinition Width="95*" /><ColumnDefinition Width="65*" /><ColumnDefinition Width="85*" /><ColumnDefinition Width="45*" /></Grid.ColumnDefinitions>
                 <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="{Binding Result}" Style="{StaticResource TeamResult}" Margin="0,0,8,0" /><TextBlock Text="{Binding Name}" FontSize="12" Margin="0,0,10,0" /><TextBlock Text="{Binding Kda}" FontFamily="Consolas" FontSize="12" Margin="0,0,12,0" /><TextBlock FontSize="12" Foreground="{StaticResource MutedBrush}"><Run Text="金币 " /><Run Text="{Binding GoldEarned, Converter={StaticResource CompactNumber}, Mode=OneWay}" /></TextBlock></StackPanel>
                 <TextBlock Grid.Column="2" Text="KDA" Style="{StaticResource MatchNumber}" Foreground="{StaticResource MutedBrush}" />
@@ -68,7 +69,7 @@
           </Border>
         </DataTemplate></ItemsControl.ItemTemplate>
       </ItemsControl>
-    </ScrollViewer>
+    </Viewbox>
     <TextBlock Grid.Row="3" Text="{Binding SourceHint}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
   </Grid>
 </UserControl>
