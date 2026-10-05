@@ -17,6 +17,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _updatingPersonalPage;
     private LcuClient? _api;
     private readonly ReadyCheckAcceptanceState _acceptance = new();
+    private readonly AutoMatchmakingState _autoMatchmaking = new();
     private PlayerProfile? _profile;
     private CancellationTokenSource? _contentCancellation;
     private Task _contentTask = Task.CompletedTask;
@@ -34,6 +35,7 @@ public sealed class MainViewModel : ObservableObject
     private string _personalState = "连接客户端后读取个人战绩，每页10条。";
     private string _lastUpdated = "尚未读取";
     private bool _autoAcceptEnabled = true;
+    private bool _autoStartEnabled;
     private bool _isLoading;
     private bool _demo;
     private int _selectedPage;
@@ -54,6 +56,17 @@ public sealed class MainViewModel : ObservableObject
     public string PersonalState { get => _personalState; private set => Set(ref _personalState, value); }
     public string LastUpdated { get => _lastUpdated; private set => Set(ref _lastUpdated, value); }
     public bool AutoAcceptEnabled { get => _autoAcceptEnabled; set => Set(ref _autoAcceptEnabled, value); }
+    public bool AutoStartEnabled
+    {
+        get => _autoStartEnabled;
+        set
+        {
+            if (!Set(ref _autoStartEnabled, value)) return;
+            // 关闭后立即取消倒计时；已发出但未确认的请求仍保留去重标记。
+            _autoMatchmaking.CancelCountdown();
+            Notice = value ? "已开启自动开始：进入房间后等待10秒，队伍就绪时开始匹配。" : "已关闭自动开始对局。";
+        }
+    }
     public bool IsLoading { get => _isLoading; private set => Set(ref _isLoading, value); }
     public int SelectedPage
     {
@@ -157,6 +170,7 @@ public sealed class MainViewModel : ObservableObject
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
                 catch (Exception ex)
                 {
+                    _autoMatchmaking.CancelCountdown();
                     ApplyGamePhase("None");
                     await StopContentAsync();
                     _api?.Dispose();
@@ -201,7 +215,7 @@ public sealed class MainViewModel : ObservableObject
         {
             var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
             if (connection is null) { ConnectionStatus = "等待客户端"; return; }
-            _api = new LcuClient(connection, _acceptance);
+            _api = new LcuClient(connection, _acceptance, _autoMatchmaking);
             ApplyProfile(await _api.GetCurrentProfileAsync(token));
             PersonalMatches.Clear();
             NotifyPersonalSummary();
@@ -238,6 +252,15 @@ public sealed class MainViewModel : ObservableObject
         {
             // 接受结果不确定时保持监控生命周期的标记，重连也不重发，直到观察到确认阶段结束。
             Notice = "自动接受未确认：" + FriendlyError(ex) + " 本次不重复提交，可在游戏客户端确认。";
+        }
+        try
+        {
+            var autoStart = await _api.CheckAndStartNextAsync(() => AutoStartEnabled && !_demo, phase, _profile!.Puuid, token);
+            if (!string.IsNullOrWhiteSpace(autoStart)) Notice = autoStart;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            Notice = "自动开始未完成：" + FriendlyError(ex) + " 请在客户端查看；不会连续重复提交。";
         }
         var roster = await _api.GetRosterAsync(phase, _profile!, token);
         var signature = phase is "ChampSelect" or "GameStart" or "InProgress" or "Reconnect"
@@ -279,6 +302,7 @@ public sealed class MainViewModel : ObservableObject
 
     internal bool ApplyProfile(PlayerProfile profile)
     {
+        _autoMatchmaking.BindAccount(profile.Puuid);
         _personalDetailsStopped = false;
         var iconChanged = _profile is null || _profile.Puuid != profile.Puuid || _profile.ProfileIconId != profile.ProfileIconId;
         _profile = profile;

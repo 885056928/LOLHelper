@@ -17,22 +17,24 @@ public sealed class ReadyCheckAcceptanceState
     internal bool Attempted { get; set; }
 }
 
-public sealed class LcuClient : IDisposable
+public sealed partial class LcuClient : IDisposable
 {
     private readonly HttpClient _client;
     private readonly HttpClient _gameClient;
     private readonly ReadyCheckAcceptanceState _acceptance;
+    private readonly AutoMatchmakingState _autoMatchmaking;
     private IReadOnlyDictionary<int, string> _champions = new Dictionary<int, string>();
 
-    public LcuClient(LcuConnection connection, ReadyCheckAcceptanceState? acceptance = null)
-        : this(CreateLocalClient(connection.Port, connection.Token), acceptance) { }
+    public LcuClient(LcuConnection connection, ReadyCheckAcceptanceState? acceptance = null, AutoMatchmakingState? autoMatchmaking = null)
+        : this(CreateLocalClient(connection.Port, connection.Token), acceptance, autoMatchmaking) { }
 
-    public LcuClient(HttpClient client, ReadyCheckAcceptanceState? acceptance = null)
+    public LcuClient(HttpClient client, ReadyCheckAcceptanceState? acceptance = null, AutoMatchmakingState? autoMatchmaking = null)
     {
         if (client.BaseAddress is not { Scheme: "https", Host: "127.0.0.1" })
             throw new ArgumentException("客户端接口只允许 HTTPS 回环地址。", nameof(client));
         _client = client;
         _acceptance = acceptance ?? new ReadyCheckAcceptanceState();
+        _autoMatchmaking = autoMatchmaking ?? new AutoMatchmakingState();
         _gameClient = CreateLocalClient(2999);
     }
 
