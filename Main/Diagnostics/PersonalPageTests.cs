@@ -47,7 +47,7 @@ internal static class PersonalPageTests
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         SelfTests.Equal(BindingOperations.GetBinding(bar, ProgressBar.ValueProperty)?.Mode, BindingMode.OneWay, "经验条只读绑定避免回写异常");
         SelfTests.Equal(bar.Value, 64d, "实际主页显示演示经验");
-        SelfTests.Equal(list.Items.Count, 15, "左侧展示全部十五局");
+        SelfTests.Equal(list.Items.Count, 10, "左侧每页展示十条战绩");
         SelfTests.Equal(ReferenceEquals(list.SelectedItem, model.SelectedPersonalMatch), true, "列表选择绑定当前战绩");
         SelfTests.Equal(ReferenceEquals(view.DataContext, model.PersonalDetails), true, "右侧绑定所选历史详情");
         SelfTests.Equal(model.PersonalDetails!.Players.Count, 10, "首次进入个人页读取全员");
@@ -113,6 +113,62 @@ internal static class PersonalPageTests
         var stoppedDetails = model.PersonalDetails;
         model.SelectedPersonalMatch = model.PersonalMatches[3];
         SelfTests.Equal(ReferenceEquals(model.PersonalDetails, stoppedDetails), true, "停止后不再启动新的读取");
+        await CheckPaginationAsync();
+    }
+
+    private static async Task CheckPaginationAsync()
+    {
+        var model = new MainViewModel();
+        model.LoadDemo();
+        var original = model.PersonalMatches.ToArray();
+        for (var i = 15; i < 23; i++) model.PersonalMatches.Add(original[0] with { GameId = 2000 + i, StartedAt = original[0].StartedAt.AddHours(-i * 3) });
+        void Refresh(long? gameId = null) => typeof(MainViewModel).GetMethod("NotifyPersonalSummary", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(model, [gameId]);
+        Refresh();
+        var window = new MainWindow(model, demo: true);
+        var list = (ListBox)window.FindName("PersonalMatchList");
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(model.PersonalPageCount, 3, "23条战绩分成三页");
+        SelfTests.Equal(model.PersonalPageMatches.Count, 10, "第一页十条");
+        SelfTests.Equal(model.CanPreviousPersonalPage, false, "第一页不可向前");
+        model.PreviousPersonalPageCommand.Execute(null);
+        SelfTests.Equal(model.PersonalPageNumber, 1, "第一页命令不越界");
+        model.NextPersonalPageCommand.Execute(null);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        await DetailsTask(model).WaitAsync(TimeSpan.FromSeconds(5));
+        SelfTests.Equal(list.Items.Count, 10, "实际列表绑定第二页十条");
+        SelfTests.Equal(model.SelectedPersonalMatch, model.PersonalMatches[10], "翻页自动选择该页第一局");
+        SelfTests.Equal(model.PersonalDetails!.Players.Single(x => x.IsSelf).Record.GameId, model.SelectedPersonalMatch!.GameId, "翻页后右侧详情属于新页场次");
+        model.NextPersonalPageCommand.Execute(null);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(list.Items.Count, 3, "末页显示实际三条");
+        SelfTests.Equal(model.CanNextPersonalPage, false, "末页不可向后");
+        model.NextPersonalPageCommand.Execute(null);
+        SelfTests.Equal(model.PersonalPageNumber, 3, "末页命令不越界");
+        var selectedId = model.SelectedPersonalMatch!.GameId;
+        var selectedRecord = model.SelectedPersonalMatch;
+        // 最新记录插入会改变页码，刷新必须按 GameId 找到所属页，不能仍显示旧页详情。
+        for (var i = 0; i < 10; i++) model.PersonalMatches.Insert(0, original[0] with { GameId = 3000 + i });
+        Refresh(selectedId);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(model.PersonalPageNumber, 4, "刷新按保留场次定位到新页");
+        SelfTests.Equal(model.SelectedPersonalMatch?.GameId, selectedId, "刷新保留跨页选择");
+        SelfTests.Equal(list.Items.Contains(selectedRecord), true, "选中的场次在实际当前页可见");
+        SelfTests.Equal(list.SelectedItem, selectedRecord, "同一对象刷新后实际列表仍高亮保留场次");
+        SelfTests.Equal(model.PersonalSummary, PlayerRowViewModel.Summarize(model.PersonalMatches.Take(15).ToArray()), "概览摘要仍统计最近十五局");
+        SelfTests.Equal(model.RecentPersonalMatches.Count, 15, "概览胜负带仍为十五格");
+        model.PersonalMatches.Clear();
+        foreach (var match in original.Take(2)) model.PersonalMatches.Add(match);
+        Refresh(selectedId);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(model.PersonalPageNumber, 1, "刷新缩小时回到有效第一页");
+        SelfTests.Equal(list.Items.Count, 2, "不足一页显示实际数量");
+        model.PersonalMatches.Clear();
+        Refresh();
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(list.Items.Count, 0, "空数据清除分页列表");
+        SelfTests.Equal(model.SelectedPersonalMatch, null, "空数据清除选择");
+        SelfTests.Equal(model.CanNextPersonalPage, false, "空数据没有下一页");
+        await model.StopPersonalDetailsAsync();
     }
 
     private static Task DetailsTask(MainViewModel model)

@@ -12,6 +12,9 @@ namespace Main.ViewModels;
 public sealed class MainViewModel : ObservableObject
 {
     #region 属性
+    private const int PersonalPageSize = 10;
+    private int _personalPage;
+    private bool _updatingPersonalPage;
     private LcuClient? _api;
     private readonly ReadyCheckAcceptanceState _acceptance = new();
     private PlayerProfile? _profile;
@@ -28,7 +31,7 @@ public sealed class MainViewModel : ObservableObject
     private ImageSource? _profileIcon;
     private string _profileIconStatus = "连接客户端后读取头像";
     private string _rank = "等待读取段位";
-    private string _personalState = "连接客户端后显示个人最近15局。";
+    private string _personalState = "连接客户端后读取个人战绩，每页10条。";
     private string _lastUpdated = "尚未读取";
     private bool _autoAcceptEnabled = true;
     private bool _isLoading;
@@ -58,7 +61,7 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             if (!Set(ref _selectedPage, value)) return;
-            if (value == 1 && SelectedPersonalMatch is null) SelectedPersonalMatch = PersonalMatches.FirstOrDefault();
+            if (value == 1 && SelectedPersonalMatch is null) SelectedPersonalMatch = PersonalPageMatches.FirstOrDefault();
         }
     }
     private bool HasExperienceCounts => _profile?.XpSinceLastLevel is >= 0 && _profile.XpUntilNextLevel is > 0 &&
@@ -74,6 +77,8 @@ public sealed class MainViewModel : ObservableObject
         get => _selectedPersonalMatch;
         set
         {
+            // 重建分页列表时 ListBox 会暂时回写 null；完成后统一恢复选择，避免重复加载详情。
+            if (_updatingPersonalPage && value is null) return;
             if (!Set(ref _selectedPersonalMatch, value)) return;
             ReloadPersonalDetails();
         }
@@ -85,18 +90,27 @@ public sealed class MainViewModel : ObservableObject
     public string EnemiesLabel => Enemies.FirstOrDefault()?.Member.Team == "红方" ? "红方（本人队伍未确定）" : "对手";
     public string RosterHint => _phase == "ChampSelect" ? "选人阶段：展示可见队友；匿名玩家保留占位。" :
         _phase is "GameStart" or "InProgress" or "Reconnect" ? "展示双方可见玩家 · 全部模式最近15局 · 点击玩家查看明细" : "进入选人或加载阶段后自动读取队伍。";
-    public string PersonalSummary => PersonalMatches.Count == 0 ? "暂无可用战绩" : PlayerRowViewModel.Summarize(PersonalMatches);
+    public IReadOnlyList<MatchRecord> RecentPersonalMatches => PersonalMatches.Take(15).ToArray();
+    public string PersonalSummary => PersonalMatches.Count == 0 ? "暂无可用战绩" : PlayerRowViewModel.Summarize(RecentPersonalMatches);
     public int PersonalCount => PersonalMatches.Count;
     public IconLibraryViewModel IconLibrary { get; } = new();
     public string PersonalWinRate
     {
         get
         {
-            var known = PersonalMatches.Count(x => x.Win is not null);
-            return known == 0 ? "—" : $"{PersonalMatches.Count(x => x.Win == true) * 100.0 / known:0}%";
+            var recent = RecentPersonalMatches;
+            var known = recent.Count(x => x.Win is not null);
+            return known == 0 ? "—" : $"{recent.Count(x => x.Win == true) * 100.0 / known:0}%";
         }
     }
     public ObservableCollection<MatchRecord> PersonalMatches { get; } = [];
+    public ObservableCollection<MatchRecord> PersonalPageMatches { get; } = [];
+    public int PersonalPageNumber => _personalPage + 1;
+    public int PersonalPageCount => Math.Max(1, (PersonalMatches.Count + PersonalPageSize - 1) / PersonalPageSize);
+    public bool CanPreviousPersonalPage => _personalPage > 0;
+    public bool CanNextPersonalPage => _personalPage + 1 < PersonalPageCount;
+    public string PersonalPageSummary => PersonalMatches.Count == 0 ? "暂无战绩 · 每页10条" :
+        $"共 {PersonalMatches.Count} 局 · 第 {PersonalPageNumber}/{PersonalPageCount} 页 · 每页10条";
     public ObservableCollection<PlayerRowViewModel> Allies { get; } = [];
     public ObservableCollection<PlayerRowViewModel> Enemies { get; } = [];
     public PlayerRowViewModel? SelectedPlayer
@@ -117,6 +131,8 @@ public sealed class MainViewModel : ObservableObject
     public ICommand RefreshCommand { get; }
     public ICommand SelectPlayerCommand { get; }
     public ICommand RetryPersonalDetailsCommand { get; }
+    public ICommand PreviousPersonalPageCommand { get; }
+    public ICommand NextPersonalPageCommand { get; }
     #endregion
 
     #region 方法
@@ -126,6 +142,8 @@ public sealed class MainViewModel : ObservableObject
         RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
         SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
         RetryPersonalDetailsCommand = new RelayCommand(_ => { if (SelectedPersonalMatch is not null) ReloadPersonalDetails(); });
+        PreviousPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(-1));
+        NextPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(1));
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -333,7 +351,7 @@ public sealed class MainViewModel : ObservableObject
                     PersonalMatches.Clear();
                     foreach (var match in history) PersonalMatches.Add(match with { ChampionName = GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName) });
                     NotifyPersonalSummary(selectedGameId);
-                    PersonalState = history.Count == 0 ? "暂无个人战绩。" : $"最近 {history.Count} 局 · 全部模式 · 时间为北京时间";
+                    PersonalState = history.Count == 0 ? "暂无个人战绩。" : $"已读取 {history.Count} 局 · 全部模式 · 时间为北京时间";
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { PersonalState = FriendlyError(ex) + " 点击刷新重试。"; }
             }
@@ -347,7 +365,7 @@ public sealed class MainViewModel : ObservableObject
                     var player = row.Member.Puuid == _profile!.Puuid ? _profile : await api.ResolvePlayerAsync(row.Member, token);
                     token.ThrowIfCancellationRequested();
                     row.Name = string.IsNullOrWhiteSpace(player.Name) ? "玩家" : player.Name;
-                    var history = player.Puuid == _profile.Puuid && PersonalMatches.Count > 0 ? PersonalMatches.ToArray() : await api.GetHistoryAsync(player, token);
+                    var history = player.Puuid == _profile.Puuid && PersonalMatches.Count > 0 ? RecentPersonalMatches : await api.GetHistoryAsync(player, token);
                     token.ThrowIfCancellationRequested();
                     row.SetHistory(history);
                 }
@@ -384,9 +402,40 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(PersonalSummary));
         OnPropertyChanged(nameof(PersonalCount));
         OnPropertyChanged(nameof(PersonalWinRate));
-        // 隐藏的战绩列表也会因刷新清空选择；按 GameId 恢复，返回页面时仍查看原场次。
-        if (SelectedPage == 1 || selectedGameId is not null)
-            SelectedPersonalMatch = PersonalMatches.FirstOrDefault(x => x.GameId == (selectedGameId ?? SelectedPersonalMatch?.GameId)) ?? PersonalMatches.FirstOrDefault();
+        OnPropertyChanged(nameof(RecentPersonalMatches));
+        var targetId = selectedGameId ?? SelectedPersonalMatch?.GameId;
+        var selected = PersonalMatches.FirstOrDefault(x => x.GameId == targetId);
+        // 新记录会改变场次所在页；按 GameId 恢复页码，详情必须对应当前页可见的场次。
+        if (targetId is not null) _personalPage = selected is null ? 0 : PersonalMatches.IndexOf(selected) / PersonalPageSize;
+        UpdatePersonalPage();
+        if (PersonalMatches.Count == 0 || SelectedPage == 1 || targetId is not null)
+            SelectedPersonalMatch = selected ?? PersonalPageMatches.FirstOrDefault();
+    }
+
+    private void MovePersonalPage(int offset)
+    {
+        var next = _personalPage + offset;
+        if (next < 0 || next >= PersonalPageCount) return;
+        _personalPage = next;
+        UpdatePersonalPage();
+        SelectedPersonalMatch = PersonalPageMatches.FirstOrDefault();
+    }
+
+    private void UpdatePersonalPage()
+    {
+        _personalPage = Math.Clamp(_personalPage, 0, PersonalPageCount - 1);
+        _updatingPersonalPage = true;
+        try
+        {
+            PersonalPageMatches.Clear();
+            foreach (var match in PersonalMatches.Skip(_personalPage * PersonalPageSize).Take(PersonalPageSize)) PersonalPageMatches.Add(match);
+        }
+        finally { _updatingPersonalPage = false; }
+        OnPropertyChanged(nameof(PersonalPageNumber));
+        OnPropertyChanged(nameof(PersonalPageCount));
+        OnPropertyChanged(nameof(PersonalPageSummary));
+        OnPropertyChanged(nameof(CanPreviousPersonalPage));
+        OnPropertyChanged(nameof(CanNextPersonalPage));
     }
 
     private void NotifyTeamLabels()
@@ -497,7 +546,7 @@ public sealed class MainViewModel : ObservableObject
         }
         SelectedPlayer = Allies[0];
         SelectedPage = 1;
-        PersonalState = "最近15局 · 全部模式 · 演示数据";
+        PersonalState = "全部模式 · 每页10条 · 演示数据";
         LastUpdated = "演示";
         NotifyPersonalSummary();
     }

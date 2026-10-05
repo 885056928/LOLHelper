@@ -7,7 +7,7 @@
 | 导航 | MainViewModel.NavigateCommand | 个人概览、战绩、图标资料保持主窗口页面；“对局分析”在选人期间打开或激活独立窗口 |
 | 窗口外观 | Theme.xaml / WindowTitleBar / WindowChrome | 全部窗口复用炭灰绿色主题与圆角标题栏；置顶、最小化、最大化/还原、关闭有中文工具提示与自动化名称，关闭经过宿主既有清理；图标导航保留 Tab 与按钮键盘语义 |
 | 选人分析窗口 | IsInChampionSelect / MainWindow / AnalysisWindow | 进入 ChampSelect 自动打开且同一阶段只有一份；退出或断连关闭，主窗口退出一并关闭；手动关闭后可重开，共享既有监控，不另发轮询 |
-| 战绩选择 | PersonalMatchList / SelectedPersonalMatch；Views/MatchHistoryView | 个人页左侧原生 ListBox 展示最多十五局，默认最新；点击/方向键选择后右侧直接读取全员，当前及隐藏页刷新按 GameId 保留选择，已移除场次回退首局；分析视图仍使用原生只读 DataGrid |
+| 战绩选择与分页 | PersonalPageMatches / PersonalMatchList / SelectedPersonalMatch；Views/MatchHistoryView | 个人页保留当前查询范围内全部返回记录，每页10条，显示总数和页码，首末页禁用对应按钮；翻页选中该页第一局，点击/方向键选择后右侧读取全员，当前及隐藏页刷新按 GameId 保留选择并定位所属页，已移除场次回到第一页，空数据清除选择；分析视图仍使用最近十五局原生只读 DataGrid |
 | 队伍选择 | SelectPlayerCommand | 选择玩家改变右侧明细，不修改客户端；选择框高亮 |
 | 历史全员详情 | MatchDetailsViewModel / MatchDetailsView / MatchDetailsWindow | 个人页右侧与分析页独立窗口共享视图；读取所选 GameId，按参与者编号归属身份与配置；个人页立即撤下旧内容并取消、等待旧请求，失败可重新读取，账号切换/退出等待释放；独立窗口保留关闭/Esc 生命周期 |
 | 开关 | 原生 CheckBox | 自动接受默认开启，始终可关闭；仅 ReadyCheck 的本人未响应状态允许发送接受 |
@@ -19,7 +19,7 @@
 | 状态反馈 | MainViewModel.Notice / 每行 HistoryState | 固定顶部状态与局部错误；断连保留个人最后读取内容并说明连接状态，清除过期对局队伍 |
 | 异步 | RunAsync / LoadContentAsync | 单一阶段监控与受控数据任务；阶段/账号变化时取消并等待旧任务；退出等待全部任务释放 |
 
-最近十五局包含全部游戏模式，不足十五局展示实际数量；胜率只统计已知胜负，未知结果单独显示。客户端返回错误和真实空记录分开呈现。
+个人页读取已验证的索引0..199范围并按时间排序、去重分页，实际条数由客户端返回决定；个人概览与队伍分析仍统计全部游戏模式最近十五局，不足十五局展示实际数量。胜率只统计已知胜负，未知结果单独显示。客户端返回错误和真实空记录分开呈现。
 
 选择战绩行显示本局装备、召唤师技能和符文；所有字段取自已匹配的查询玩家。装备空槽保留位置，接口没有提供装备或符文时显示说明，不能拿演示配置填充真实记录。图标目录缺失时资料页显示部署提示，程序不通过远程图片 URL 回退。
 

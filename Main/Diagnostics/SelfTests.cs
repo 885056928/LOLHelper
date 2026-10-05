@@ -97,9 +97,9 @@ internal static class SelfTests
         using var historyApi = new LcuClient(new HttpClient(historyHandler) { BaseAddress = new Uri("https://127.0.0.1:12345") });
         var personalHistory = await historyApi.GetPersonalHistoryAsync(new PlayerProfile(8, "self", "本人", 1, 1));
         Equal(historyHandler.LastPath, "/lol-match-history/v1/products/lol/self/matches?begIndex=0&endIndex=199", "个人战绩使用已验证的200条候选范围");
-        Equal(personalHistory.Count, 15, "扩大查询范围后个人页仍显示最近十五局");
+        Equal(personalHistory.Count, 21, "个人页保留接口返回的全部战绩");
         Equal(personalHistory[0].GameId, 21L, "个人战绩继续按时间排序");
-        Equal(personalHistory[^1].GameId, 7L, "个人战绩保留最新十五局边界");
+        Equal(personalHistory[^1].GameId, 1L, "个人战绩不丢弃第十五局以后的记录");
         await historyApi.GetHistoryAsync(new PlayerProfile(9, "teammate", "队友", 1, 1));
         Equal(historyHandler.LastPath, "/lol-match-history/v1/products/lol/teammate/matches?begIndex=0&endIndex=15", "队友战绩查询范围保持原样");
         await historyApi.GetPersonalHistoryAsync(new PlayerProfile(8, "self /?#", "本人", 1, 1));

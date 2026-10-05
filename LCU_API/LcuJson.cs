@@ -4,7 +4,7 @@ namespace LCU_API;
 
 public static class LcuJson
 {
-    public static IReadOnlyList<MatchRecord> ParseHistory(JsonElement root, string puuid, long summonerId = 0)
+    public static IReadOnlyList<MatchRecord> ParseHistory(JsonElement root, string puuid, long summonerId = 0, bool recentOnly = true)
     {
         var games = Get(root, "games");
         if (games.ValueKind == JsonValueKind.Object) games = Get(games, "games");
@@ -27,7 +27,9 @@ public static class LcuJson
                 throw new JsonException("无法确定战绩中查询玩家的统计归属。");
             result.Add(ParseMatchRecord(game, participant));
         }
-        return result.OrderByDescending(x => x.StartedAt).DistinctBy(x => x.GameId).Take(15).ToArray();
+        var ordered = result.OrderByDescending(x => x.StartedAt).DistinctBy(x => x.GameId);
+        // 个人页需要分页保留全部返回记录；队伍分析沿用最近十五局限制。
+        return (recentOnly ? ordered.Take(15) : ordered).ToArray();
     }
 
     /// <summary>解析历史对局的公开全员数据；按参与者编号匹配身份，不依赖数组顺序。</summary>
