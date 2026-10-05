@@ -97,6 +97,8 @@ LOLHelper/
 
 ## 验证与离线演示
 
+个人战绩使用已实测可用的本机接口 `GET /lol-match-history/v1/products/lol/{puuid}/matches?begIndex=0&endIndex=199`，请求索引 0 至 199 的候选记录，并继续按时间排序、去重后展示最近 15 局。客户端实际返回数量可能少于请求范围。队友战绩保留原查询范围，双方全员详情继续按所选 GameId 读取。未采用当前客户端返回 404 的 `/match-history-query/.../SUMMARY` 接口。
+
 ```powershell
 # 离线行为自检，不发送真实接受请求
 dotnet Main/bin/Release/net10.0-windows/Main.dll --self-test self-test-result.txt

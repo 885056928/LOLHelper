@@ -327,7 +327,7 @@ public sealed class MainViewModel : ObservableObject
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Rank = FriendlyError(ex); }
                 try
                 {
-                    var history = await api.GetHistoryAsync(_profile!, token);
+                    var history = await api.GetPersonalHistoryAsync(_profile!, token);
                     token.ThrowIfCancellationRequested();
                     var selectedGameId = SelectedPersonalMatch?.GameId;
                     PersonalMatches.Clear();

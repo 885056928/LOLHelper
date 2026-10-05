@@ -91,10 +91,18 @@ public sealed class LcuClient : IDisposable
         return profile;
     }
 
-    public async Task<IReadOnlyList<MatchRecord>> GetHistoryAsync(PlayerProfile player, CancellationToken token = default)
+    public Task<IReadOnlyList<MatchRecord>> GetHistoryAsync(PlayerProfile player, CancellationToken token = default)
+        => ReadHistoryRangeAsync(player, 15, token);
+
+    /// <summary>从已验证的个人战绩范围读取候选记录，仍返回按时间排序的最近十五局。</summary>
+    public Task<IReadOnlyList<MatchRecord>> GetPersonalHistoryAsync(PlayerProfile player, CancellationToken token = default)
+        // 个人查询采用已验证的 0..199 范围；显示数量由解析器限制，队友保留原范围。
+        => ReadHistoryRangeAsync(player, 199, token);
+
+    private async Task<IReadOnlyList<MatchRecord>> ReadHistoryRangeAsync(PlayerProfile player, int endIndex, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(player.Puuid)) throw new ArgumentException("玩家缺少可用标识。", nameof(player));
-        var root = (await ReadAsync("/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(player.Puuid) + "/matches?begIndex=0&endIndex=15", "读取最近十五局", token))!.Value;
+        var root = (await ReadAsync("/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(player.Puuid) + $"/matches?begIndex=0&endIndex={endIndex}", "读取最近十五局", token))!.Value;
         return LcuJson.ParseHistory(root, player.Puuid, player.SummonerId)
             .Select(x => x with { ChampionName = ChampionName(x.ChampionId) }).ToArray();
     }

@@ -25,7 +25,7 @@ internal static class LiveProbe
         await profileModel.LoadProfileIconAsync(api, player, timeout.Token);
         var profileIcon = profileModel.ProfileIcon as System.Windows.Media.Imaging.BitmapSource;
         stage = "读取最近战绩";
-        var history = await api.GetHistoryAsync(player, timeout.Token);
+        var history = await api.GetPersonalHistoryAsync(player, timeout.Token);
         stage = "读取队伍";
         var roster = await api.GetRosterAsync(phase, player, timeout.Token);
         stage = "读取历史对局全员详情";
