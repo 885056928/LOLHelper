@@ -255,6 +255,9 @@ internal static class SelfTests
         var inconsistentTeam = new MatchTeamViewModel([groupPlayer with { Record = groupPlayer.Record with { Win = true } }, groupPlayer with { Record = groupPlayer.Record with { Win = false } }]);
         Equal<bool?>(inconsistentTeam.Win, null, "队伍胜负冲突时不猜测结果");
         var compactNumber = new Views.CompactNumberConverter();
+        var historyItems = new Views.HistoryItemsConverter();
+        var filteredItems = (int[])historyItems.Convert(new[] { 3089, 2052, 0, 3020 }, typeof(int[]), null!, System.Globalization.CultureInfo.InvariantCulture);
+        Equal(filteredItems.SequenceEqual(new[] { 3089, 0, 3020 }), true, "历史装备仅移除2052，保留其他装备与空槽顺序");
         Equal(compactNumber.Convert(18360, typeof(string), null!, System.Globalization.CultureInfo.InvariantCulture), "18.36k", "战绩金币紧凑单位");
         Equal(compactNumber.Convert(0, typeof(string), null!, System.Globalization.CultureInfo.InvariantCulture), "0", "紧凑数字保留真实零");
         Equal(compactNumber.Convert(null!, typeof(string), null!, System.Globalization.CultureInfo.InvariantCulture), "未提供", "紧凑数字不伪造缺失字段");

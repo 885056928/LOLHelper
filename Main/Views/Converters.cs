@@ -37,3 +37,11 @@ public sealed class CompactNumberConverter : IValueConverter
     }
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>个人历史详情不展示未收录的 2052 装备，其他装备和空槽保留原顺序。</summary>
+public sealed class HistoryItemsConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is IEnumerable<int> items ? items.Where(id => id != 2052).ToArray() : Array.Empty<int>();
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
