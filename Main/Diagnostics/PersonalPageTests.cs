@@ -52,7 +52,7 @@ internal static class PersonalPageTests
         SelfTests.Equal(list.Items.Count, 10, "左侧每页展示十条战绩");
         SelfTests.Equal(ScrollViewer.GetVerticalScrollBarVisibility(list), ScrollBarVisibility.Disabled, "战绩列表不使用纵向滚动");
         SelfTests.Equal(ScrollViewer.GetHorizontalScrollBarVisibility(list), ScrollBarVisibility.Disabled, "战绩列表不使用横向滚动");
-        SelfTests.Equal(view.FindName("TeamFit") is Viewbox, true, "全员详情按空间适配，完整展示全部玩家");
+        SelfTests.Equal(view.FindName("TeamFit") is Grid, true, "全员详情铺满可用区域，完整展示全部玩家");
         SelfTests.Equal(ReferenceEquals(list.SelectedItem, model.SelectedPersonalMatch), true, "列表选择绑定当前战绩");
         SelfTests.Equal(ReferenceEquals(view.DataContext, model.PersonalDetails), true, "右侧绑定所选历史详情");
         SelfTests.Equal(model.PersonalDetails!.Players.Count, 10, "首次进入个人页读取全员");
@@ -138,7 +138,8 @@ internal static class PersonalPageTests
             await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             SelfTests.Equal(Math.Abs(window.ActualHeight - height) < 1, true, "窗口允许使用指定较矮高度，不能被最小高度强制扩大");
             var list = (ListBox)window.FindName("PersonalMatchList");
-            var fit = (Viewbox)window.FindName("PersonalListFit");
+            var fit = (FrameworkElement)window.FindName("PersonalListFit");
+            SelfTests.Equal(Math.Abs(list.ActualHeight - fit.ActualHeight) < 1, true, "战绩列表铺满左侧可用高度");
             for (var i = 0; i < list.Items.Count; i++)
             {
                 var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(i);
@@ -152,9 +153,22 @@ internal static class PersonalPageTests
             }
             var details = (Views.MatchDetailsView)window.FindName("PersonalMatchDetails");
             var teams = (ItemsControl)details.FindName("TeamList");
-            var teamFit = (Viewbox)details.FindName("TeamFit");
+            var teamFit = (FrameworkElement)details.FindName("TeamFit");
+            SelfTests.Equal(Math.Abs(teams.ActualWidth - teamFit.ActualWidth) < 1 && Math.Abs(teams.ActualHeight - teamFit.ActualHeight) < 1, true, "全员表格铺满右侧可用宽高");
             var teamBounds = teams.TransformToAncestor(teamFit).TransformBounds(new Rect(teams.RenderSize));
             SelfTests.Equal(teamBounds.Bottom <= teamFit.ActualHeight + 1 && teamBounds.Right <= teamFit.ActualWidth + 1, true, "全员战绩完整适配可用宽高");
+            var grids = Descendants(details).OfType<Grid>().ToArray();
+            foreach (var row in grids.Where(x => x.Name == "PlayerColumnGrid"))
+            {
+                var player = (MatchPlayer)row.DataContext;
+                var header = grids.First(x => x.Name == "TeamHeaderGrid" && x.DataContext is MatchTeamViewModel team && team.Players.Contains(player));
+                foreach (var column in new[] { 2, 3, 4 })
+                {
+                    var rowX = row.TransformToAncestor(details).Transform(new Point(row.ColumnDefinitions.Take(column).Sum(x => x.ActualWidth), 0)).X;
+                    var headerX = header.TransformToAncestor(details).Transform(new Point(header.ColumnDefinitions.Take(column).Sum(x => x.ActualWidth), 0)).X;
+                    SelfTests.Equal(Math.Abs(rowX - headerX) < 1, true, "统计列在较矮窗口仍与表头对齐");
+                }
+            }
         }
         window.Hide();
         await model.StopPersonalDetailsAsync();

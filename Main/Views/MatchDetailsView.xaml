@@ -1,7 +1,7 @@
 <UserControl x:Class="Main.Views.MatchDetailsView" x:Name="Root" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:Main.Views">
   <UserControl.Resources>
     <views:CompactNumberConverter x:Key="CompactNumber" />
-    <Style x:Key="MatchNumber" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="FontFamily" Value="Consolas" /><Setter Property="FontSize" Value="12" /><Setter Property="HorizontalAlignment" Value="Center" /></Style>
+    <Style x:Key="MatchNumber" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="FontFamily" Value="Consolas" /><Setter Property="FontSize" Value="14" /><Setter Property="HorizontalAlignment" Value="Center" /></Style>
     <Style x:Key="TeamResult" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
       <Setter Property="Foreground" Value="{StaticResource MutedBrush}" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontSize" Value="18" />
       <Style.Triggers><DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Foreground" Value="{StaticResource MatchVictoryBrush}" /></DataTrigger><DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Foreground" Value="{StaticResource MatchDefeatBrush}" /></DataTrigger></Style.Triggers>
@@ -12,27 +12,27 @@
     </Style>
     <!-- GameIcon 自带默认尺寸，通过 Viewbox 缩放保证紧凑图标尺寸，同时保留原有悬停说明。 -->
     <DataTemplate x:Key="MatchPlayerRow">
-      <Border Padding="6,2" BorderThickness="2,0,0,0" MinHeight="40" ToolTip="{Binding DisplayName}">
+      <Border x:Name="PlayerRowBorder" Padding="6,2" BorderThickness="2,0,0,0" ToolTip="{Binding DisplayName}">
         <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="Transparent" /><Style.Triggers><DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource WarningBrush}" /><Setter Property="Background" Value="{StaticResource BackgroundBrush}" /></DataTrigger></Style.Triggers></Style></Border.Style>
-        <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="190*" /><ColumnDefinition Width="240*" /><ColumnDefinition Width="95*" /><ColumnDefinition Width="65*" /><ColumnDefinition Width="85*" /><ColumnDefinition Width="45*" /></Grid.ColumnDefinitions>
-          <Grid Margin="0,0,6,0"><Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <Grid x:Name="PlayerColumnGrid">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="190*" /><ColumnDefinition Width="220*" /><ColumnDefinition Width="115*" /><ColumnDefinition Width="65*" /><ColumnDefinition Width="85*" /><ColumnDefinition Width="45*" /></Grid.ColumnDefinitions>
+          <Viewbox Stretch="Uniform" StretchDirection="DownOnly"><Grid Width="190" Margin="0,0,6,0"><Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Viewbox Width="34" Height="34" Stretch="Uniform"><views:GameIcon IconId="{Binding Record.ChampionId}" /></Viewbox>
             <ItemsControl Grid.Column="1" ItemsSource="{Binding Record.SpellIds}" VerticalAlignment="Center"><ItemsControl.ItemTemplate><DataTemplate><Viewbox Width="14" Height="14" Margin="0,1" Stretch="Uniform"><views:GameIcon Category="summoner-spells" IconId="{Binding}" /></Viewbox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0,0,0"><TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" /><DockPanel LastChildFill="True"><TextBlock Text="本人" DockPanel.Dock="Right" Margin="4,0,0,0" Foreground="{StaticResource WarningBrush}" FontSize="10"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Record.ChampionName}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" /></DockPanel></StackPanel>
-          </Grid>
-          <WrapPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0,0,0"><TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" /><DockPanel LastChildFill="True"><TextBlock Text="本人" DockPanel.Dock="Right" Margin="4,0,0,0" Foreground="{StaticResource WarningBrush}" FontSize="12"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsSelf}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock><TextBlock Text="{Binding Record.ChampionName}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" /></DockPanel></StackPanel>
+          </Grid></Viewbox>
+          <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly"><WrapPanel Width="220" VerticalAlignment="Center" Margin="0,0,6,0">
             <ItemsControl ItemsSource="{Binding Record.ItemIds}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Viewbox Width="18" Height="18" Margin="0,1,2,1" Stretch="Uniform"><views:GameIcon Category="items" IconId="{Binding}" /></Viewbox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             <TextBlock Text="装备未提供"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding Record.ItemIds.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
             <ItemsControl ItemsSource="{Binding Record.PerkIds}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel MaxWidth="228" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Viewbox Width="18" Height="18" Margin="0,1,2,1" Stretch="Uniform"><views:GameIcon Category="runes" IconId="{Binding}" /></Viewbox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             <ItemsControl ItemsSource="{Binding Record.MasteryIds}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel MaxWidth="228" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Viewbox Width="18" Height="18" Margin="0,1,2,1" Stretch="Uniform"><views:GameIcon Category="masteries" IconId="{Binding}" /></Viewbox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             <ItemsControl ItemsSource="{Binding Record.AugmentIds}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel MaxWidth="228" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Viewbox Width="18" Height="18" Margin="0,1,2,1" Stretch="Uniform"><views:GameIcon Category="augments" IconId="{Binding}" /></Viewbox></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             <TextBlock Text="符文/强化未提供"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Record.PerkIds.Count}" Value="0" /><Condition Binding="{Binding Record.MasteryIds.Count}" Value="0" /><Condition Binding="{Binding Record.AugmentIds.Count}" Value="0" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-          </WrapPanel>
-          <TextBlock Grid.Column="2" Style="{StaticResource MatchNumber}" ToolTip="击杀 / 死亡 / 助攻"><Run Text="{Binding Record.Kills, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding Record.Deaths, Mode=OneWay}" Foreground="{StaticResource MatchDefeatBrush}" /><Run Text=" / " /><Run Text="{Binding Record.Assists, Mode=OneWay}" /></TextBlock>
-          <TextBlock Grid.Column="3" Text="{Binding GoldEarned, Converter={StaticResource CompactNumber}}" Style="{StaticResource MatchNumber}" ToolTip="{Binding GoldEarned, TargetNullValue=未提供}" />
-          <TextBlock Grid.Column="4" Text="{Binding DamageToChampions, Converter={StaticResource CompactNumber}}" Style="{StaticResource MatchNumber}" ToolTip="{Binding DamageToChampions, TargetNullValue=未提供}" />
-          <TextBlock Grid.Column="5" Text="{Binding Record.CreepScore}" Style="{StaticResource MatchNumber}" />
+          </WrapPanel></Viewbox>
+          <Viewbox Grid.Column="2" Stretch="Uniform" StretchDirection="DownOnly"><TextBlock Style="{StaticResource MatchNumber}" ToolTip="击杀 / 死亡 / 助攻"><Run Text="{Binding Record.Kills, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding Record.Deaths, Mode=OneWay}" Foreground="{StaticResource MatchDefeatBrush}" /><Run Text=" / " /><Run Text="{Binding Record.Assists, Mode=OneWay}" /></TextBlock></Viewbox>
+          <Viewbox Grid.Column="3" Stretch="Uniform" StretchDirection="DownOnly"><TextBlock Text="{Binding GoldEarned, Converter={StaticResource CompactNumber}}" Style="{StaticResource MatchNumber}" ToolTip="{Binding GoldEarned, TargetNullValue=未提供}" /></Viewbox>
+          <Viewbox Grid.Column="4" Stretch="Uniform" StretchDirection="DownOnly"><TextBlock Text="{Binding DamageToChampions, Converter={StaticResource CompactNumber}}" Style="{StaticResource MatchNumber}" ToolTip="{Binding DamageToChampions, TargetNullValue=未提供}" /></Viewbox>
+          <Viewbox Grid.Column="5" Stretch="Uniform" StretchDirection="DownOnly"><TextBlock Text="{Binding Record.CreepScore}" Style="{StaticResource MatchNumber}" /></Viewbox>
         </Grid>
       </Border>
     </DataTemplate>
@@ -42,34 +42,36 @@
     <DockPanel Margin="0,0,0,10">
       <Button Content="重新读取" DockPanel.Dock="Right" Command="{Binding RetryCommand, ElementName=Root}" Padding="10,6" Margin="8,0,0,0" VerticalAlignment="Center"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers><DataTrigger Binding="{Binding RetryCommand, ElementName=Root}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger><DataTrigger Binding="{Binding IsLoading}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger></Style.Triggers></Style></Button.Style></Button>
       <WrapPanel>
-        <StackPanel Width="125" Margin="0,0,10,0"><TextBlock Text="时间" Style="{StaticResource Caption}" /><TextBlock Text="{Binding StartedAtText}" FontSize="13" Margin="0,5,0,0" /></StackPanel>
-        <StackPanel Width="124" Margin="0,0,10,0"><TextBlock Text="类型" Style="{StaticResource Caption}" /><TextBlock Text="{Binding Mode}" FontSize="13" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode}" /></StackPanel>
-        <StackPanel Width="68" Margin="0,0,10,0"><TextBlock Text="比赛时长" Style="{StaticResource Caption}" /><TextBlock Text="{Binding DurationText}" FontSize="13" Margin="0,5,0,0" /></StackPanel>
-        <StackPanel Width="74" Margin="0,0,10,0"><TextBlock Text="击杀" Style="{StaticResource Caption}" /><TextBlock Text="{Binding KillSummary}" FontSize="13" Margin="0,5,0,0" /></StackPanel>
+        <StackPanel Width="125" Margin="0,0,10,0"><TextBlock Text="时间" Style="{StaticResource Caption}" /><TextBlock Text="{Binding StartedAtText}" FontSize="14" Margin="0,5,0,0" /></StackPanel>
+        <StackPanel Width="124" Margin="0,0,10,0"><TextBlock Text="类型" Style="{StaticResource Caption}" /><TextBlock Text="{Binding Mode}" FontSize="14" Margin="0,5,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode}" /></StackPanel>
+        <StackPanel Width="68" Margin="0,0,10,0"><TextBlock Text="比赛时长" Style="{StaticResource Caption}" /><TextBlock Text="{Binding DurationText}" FontSize="14" Margin="0,5,0,0" /></StackPanel>
+        <StackPanel Width="74" Margin="0,0,10,0"><TextBlock Text="击杀" Style="{StaticResource Caption}" /><TextBlock Text="{Binding KillSummary}" FontSize="14" Margin="0,5,0,0" /></StackPanel>
         <Border BorderBrush="{StaticResource WarningBrush}" BorderThickness="0,0,0,2" Padding="6,0,6,6" VerticalAlignment="Bottom"><TextBlock Text="基础" Foreground="{StaticResource WarningBrush}" FontWeight="SemiBold" /></Border>
       </WrapPanel>
     </DockPanel>
     <TextBlock Grid.Row="1" Text="{Binding State}" Style="{StaticResource Caption}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
-    <!-- 全员表格按可用宽高整体缩放，保留所有返回的玩家与配置，不裁切或分页队伍。 -->
-    <Viewbox x:Name="TeamFit" Grid.Row="2" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" AutomationProperties.Name="历史对局双方战绩，全部玩家完整显示">
-      <ItemsControl x:Name="TeamList" ItemsSource="{Binding Teams}" Width="736" HorizontalAlignment="Left">
+    <!-- 队伍与玩家行均分可用高度，表格铺满详情区域；空间不足时仅缩放各列内容，表头与玩家列位置保持一致，保留全部玩家。 -->
+    <Grid x:Name="TeamFit" Grid.Row="2" AutomationProperties.Name="历史对局双方战绩，全部玩家完整显示">
+      <ItemsControl x:Name="TeamList" ItemsSource="{Binding Teams}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Stretch" /></Style></ItemsControl.ItemContainerStyle>
         <ItemsControl.ItemTemplate><DataTemplate>
           <Border Style="{StaticResource TeamPanel}">
-            <StackPanel>
-              <Grid Margin="8,0,6,0" Height="30">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="190*" /><ColumnDefinition Width="240*" /><ColumnDefinition Width="95*" /><ColumnDefinition Width="65*" /><ColumnDefinition Width="85*" /><ColumnDefinition Width="45*" /></Grid.ColumnDefinitions>
-                <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="{Binding Result}" Style="{StaticResource TeamResult}" Margin="0,0,8,0" /><TextBlock Text="{Binding Name}" FontSize="12" Margin="0,0,10,0" /><TextBlock Text="{Binding Kda}" FontFamily="Consolas" FontSize="12" Margin="0,0,12,0" /><TextBlock FontSize="12" Foreground="{StaticResource MutedBrush}"><Run Text="金币 " /><Run Text="{Binding GoldEarned, Converter={StaticResource CompactNumber}, Mode=OneWay}" /></TextBlock></StackPanel>
+            <Grid><Grid.RowDefinitions><RowDefinition Height="32" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+              <Grid x:Name="TeamHeaderGrid" Margin="8,0,6,0" Height="30">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="190*" /><ColumnDefinition Width="220*" /><ColumnDefinition Width="115*" /><ColumnDefinition Width="65*" /><ColumnDefinition Width="85*" /><ColumnDefinition Width="45*" /></Grid.ColumnDefinitions>
+                <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="{Binding Result}" Style="{StaticResource TeamResult}" Margin="0,0,8,0" /><TextBlock Text="{Binding Name}" FontSize="14" Margin="0,0,10,0" /><TextBlock Text="{Binding Kda}" FontFamily="Consolas" FontSize="14" Margin="0,0,12,0" /><TextBlock FontSize="14" Foreground="{StaticResource MutedBrush}"><Run Text="金币 " /><Run Text="{Binding GoldEarned, Converter={StaticResource CompactNumber}, Mode=OneWay}" /></TextBlock></StackPanel>
                 <TextBlock Grid.Column="2" Text="KDA" Style="{StaticResource MatchNumber}" Foreground="{StaticResource MutedBrush}" />
                 <TextBlock Grid.Column="3" Text="金币" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="4" Text="英雄伤害" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="5" Text="补刀" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Grid>
-              <ItemsControl ItemsSource="{Binding Players}" ItemTemplate="{StaticResource MatchPlayerRow}" />
-            </StackPanel>
+              <ItemsControl Grid.Row="1" ItemsSource="{Binding Players}" ItemTemplate="{StaticResource MatchPlayerRow}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Stretch" /></Style></ItemsControl.ItemContainerStyle></ItemsControl>
+            </Grid>
           </Border>
         </DataTemplate></ItemsControl.ItemTemplate>
       </ItemsControl>
-    </Viewbox>
+    </Grid>
     <TextBlock Grid.Row="3" Text="{Binding SourceHint}" Style="{StaticResource Caption}" Margin="0,6,0,0" />
   </Grid>
 </UserControl>
