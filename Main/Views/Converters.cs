@@ -24,3 +24,16 @@ public sealed class TeamColumnsConverter : IValueConverter
         => value is double width && width < 1180 ? 1 : 2;
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>紧凑战绩行使用千为单位；缺失统计明确显示，不以零代替。</summary>
+public sealed class CompactNumberConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is not (int or long)) return "未提供";
+        var number = System.Convert.ToInt64(value);
+        return number >= 1000 || number <= -1000 ? (number / 1000d).ToString("0.##", CultureInfo.InvariantCulture) + "k" :
+            number.ToString(CultureInfo.InvariantCulture);
+    }
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}

@@ -9,6 +9,12 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
     #region 属性
     private bool _isLoading;
     private string _state = "正在读取该场对局的全员详情…";
+    private IReadOnlyList<MatchTeamViewModel> _teams = [];
+    public string StartedAtText => match.StartedAtText;
+    public string Mode => match.Mode;
+    public string DurationText => match.DurationText;
+    public string KillSummary => Teams.Count == 2 ? $"{Teams[0].Players.Sum(x => x.Record.Kills)} / {Teams[1].Players.Sum(x => x.Record.Kills)}" : "未提供";
+    public IReadOnlyList<MatchTeamViewModel> Teams { get => _teams; private set => Set(ref _teams, value); }
     public string Title => $"{match.Mode} · {match.StartedAtText} · {match.DurationText}";
     public string SourceHint => demo ? "演示数据：不连接客户端。" : "该场历史对局的公开数据；包含双方玩家的最终配置。";
     public string State { get => _state; private set => Set(ref _state, value); }
@@ -50,7 +56,11 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
             foreach (var player in details.Players)
                 Players.Add(player with { Record = player.Record with
                     { ChampionName = GameIconCatalog.Find("champions", player.Record.ChampionId)?.Name ?? player.Record.ChampionName } });
-            State = Players.Count == 0 ? "该场对局未提供玩家详情。" : $"已读取 {Players.Count} 名玩家 · 悬停图标查看说明 · 可横向滚动查看更多统计";
+            // 依照接口真实 TeamId 分组，包含本人的队伍优先，不固定为蓝方或猜测双方人数。
+            Teams = Players.GroupBy(x => x.TeamId).OrderByDescending(x => x.Any(p => p.IsSelf)).ThenBy(x => x.Key)
+                .Select(x => new MatchTeamViewModel(x.ToArray())).ToArray();
+            OnPropertyChanged(nameof(KillSummary));
+            State = Players.Count == 0 ? "该场对局未提供玩家详情。" : $"已读取 {Players.Count} 名玩家 · 悬停图标查看说明";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {

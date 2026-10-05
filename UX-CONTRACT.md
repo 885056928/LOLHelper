@@ -9,7 +9,7 @@
 | 选人分析窗口 | IsInChampionSelect / MainWindow / AnalysisWindow | 进入 ChampSelect 自动打开且同一阶段只有一份；退出或断连关闭，主窗口退出一并关闭；手动关闭后可重开，共享既有监控，不另发轮询 |
 | 战绩选择与分页 | PersonalPageMatches / PersonalMatchList / SelectedPersonalMatch；Views/MatchHistoryView | 个人页保留当前查询范围内全部返回记录，每页10条，显示总数和页码，首末页禁用对应按钮；翻页选中该页第一局，点击/方向键选择后右侧读取全员，当前及隐藏页刷新按 GameId 保留选择并定位所属页，已移除场次回到第一页，空数据清除选择；分析视图仍使用最近十五局原生只读 DataGrid |
 | 队伍选择 | SelectPlayerCommand | 选择玩家改变右侧明细，不修改客户端；选择框高亮 |
-| 历史全员详情 | MatchDetailsViewModel / MatchDetailsView / MatchDetailsWindow | 个人页右侧与分析页独立窗口共享视图；读取所选 GameId，按参与者编号归属身份与配置；个人页立即撤下旧内容并取消、等待旧请求，失败可重新读取，账号切换/退出等待释放；独立窗口保留关闭/Esc 生命周期 |
+| 历史全员详情 | MatchDetailsViewModel / MatchTeamViewModel / MatchDetailsView / MatchDetailsWindow | 个人页右侧与分析页独立窗口共享分组视图；读取所选 GameId，按参与者编号归属身份与配置，依真实 TeamId 分组并优先本人队伍，不固定双方各五人；未知或冲突胜负不猜测，金币有缺失不显示伪造汇总。个人页立即撤下旧内容并取消、等待旧请求，失败可重新读取，账号切换/退出等待释放；独立窗口保留关闭/Esc 生命周期 |
 | 开关 | 原生 CheckBox | 自动接受默认开启，始终可关闭；仅 ReadyCheck 的本人未响应状态允许发送接受 |
 | 图标 | Views/GameIcon + Assets/GameIconCatalog | 仅加载已下载的本地 PNG，按类别与 ID 映射，Tooltip 显示名称及效果说明；空槽和缺图保留占位及提示 |
 | 账号头像 | MainViewModel.ProfileIcon / LcuClient.GetProfileIconAsync | 依照当前账号 profileIconId 从已认证的本机客户端读取，独立于战绩英雄；更换头像/账号自动更新，断连清空旧图；缺失、失败和演示显示占位及提示，刷新可重试；受控任务取消或身份变更后旧响应不得覆盖当前头像 |

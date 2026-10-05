@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Net;
 using System.Net.Http;
 using LCU_API;
+using Main.ViewModels;
 
 namespace Main.Diagnostics;
 
@@ -243,6 +244,20 @@ internal static class SelfTests
         await demoDetails.LoadAsync(CancellationToken.None);
         Equal(demoDetails.Players.Count, 10, "全员详情演示加载");
         Equal(demoDetails.Players.Count(x => x.IsSelf), 1, "全员详情标记本人");
+        Equal(demoDetails.Teams.Count, 2, "详情按真实队伍分成两组");
+        Equal(demoDetails.Teams[0].Players.Any(x => x.IsSelf), true, "本人所属队伍优先展示");
+        Equal(demoDetails.Teams.Sum(x => x.Players.Count), 10, "队伍分组不遗漏全员");
+        var groupPlayer = demoDetails.Players[0];
+        var incompleteTeam = new MatchTeamViewModel([groupPlayer with { GoldEarned = 0 }, groupPlayer with { GoldEarned = null }]);
+        Equal<long?>(incompleteTeam.GoldEarned, null, "金币部分缺失时不冒充完整队伍总数");
+        var zeroTeam = new MatchTeamViewModel([groupPlayer with { GoldEarned = 0 }]);
+        Equal<long?>(zeroTeam.GoldEarned, 0, "真实零金币仍有效");
+        var inconsistentTeam = new MatchTeamViewModel([groupPlayer with { Record = groupPlayer.Record with { Win = true } }, groupPlayer with { Record = groupPlayer.Record with { Win = false } }]);
+        Equal<bool?>(inconsistentTeam.Win, null, "队伍胜负冲突时不猜测结果");
+        var compactNumber = new Views.CompactNumberConverter();
+        Equal(compactNumber.Convert(18360, typeof(string), null!, System.Globalization.CultureInfo.InvariantCulture), "18.36k", "战绩金币紧凑单位");
+        Equal(compactNumber.Convert(0, typeof(string), null!, System.Globalization.CultureInfo.InvariantCulture), "0", "紧凑数字保留真实零");
+        Equal(compactNumber.Convert(null!, typeof(string), null!, System.Globalization.CultureInfo.InvariantCulture), "未提供", "紧凑数字不伪造缺失字段");
         var detailWindow = new Views.MatchDetailsWindow(demoDetails);
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var closeCount = 0;

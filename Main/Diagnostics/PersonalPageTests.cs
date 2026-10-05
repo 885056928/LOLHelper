@@ -51,6 +51,9 @@ internal static class PersonalPageTests
         SelfTests.Equal(ReferenceEquals(list.SelectedItem, model.SelectedPersonalMatch), true, "列表选择绑定当前战绩");
         SelfTests.Equal(ReferenceEquals(view.DataContext, model.PersonalDetails), true, "右侧绑定所选历史详情");
         SelfTests.Equal(model.PersonalDetails!.Players.Count, 10, "首次进入个人页读取全员");
+        var teams = (ItemsControl)view.FindName("TeamList");
+        SelfTests.Equal(teams.Items.Count, 2, "实际详情视图绑定双方分组");
+        SelfTests.Equal(ReferenceEquals(teams.ItemsSource, model.PersonalDetails.Teams), true, "分组属于当前所选对局");
         list.SelectedIndex = 4;
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.DataBind);
         SelfTests.Equal(model.SelectedPersonalMatch, model.PersonalMatches[4], "实际左侧列表选择更新当前场次");

@@ -9,6 +9,11 @@
   <SolidColorBrush x:Key="SuccessBrush" Color="#90EE90" />
   <SolidColorBrush x:Key="DangerBrush" Color="#FF8282" />
   <SolidColorBrush x:Key="WarningBrush" Color="#E8C98F" />
+  <!-- 历史战绩按参考图使用红色败方、青色胜方；不改变其他界面的胜负色。 -->
+  <SolidColorBrush x:Key="MatchVictoryBrush" Color="#36C3CF" />
+  <SolidColorBrush x:Key="MatchDefeatBrush" Color="#E56268" />
+  <SolidColorBrush x:Key="MatchVictoryBackgroundBrush" Color="#263634" />
+  <SolidColorBrush x:Key="MatchDefeatBackgroundBrush" Color="#38272B" />
   <FontFamily x:Key="NavigationIconFont">pack://application:,,,/Main;component/Assets/Fonts/#iconfont</FontFamily>
   <Style TargetType="Window">
     <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
