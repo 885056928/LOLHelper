@@ -5,10 +5,12 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <ApplicationIcon>Assets/AppIcon/app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../LCU_API/LCU_API.csproj" />
     <Resource Include="Assets/Fonts/iconfont.ttf" />
+    <Resource Include="Assets/AppIcon/app.ico" />
     <Content Include="Assets/Icons/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

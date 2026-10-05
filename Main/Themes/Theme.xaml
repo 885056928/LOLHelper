@@ -16,6 +16,7 @@
   <SolidColorBrush x:Key="MatchDefeatBackgroundBrush" Color="#38272B" />
   <FontFamily x:Key="NavigationIconFont">pack://application:,,,/Main;component/Assets/Fonts/#iconfont</FontFamily>
   <Style TargetType="Window">
+    <Setter Property="Icon" Value="pack://application:,,,/Main;component/Assets/AppIcon/app.ico" />
     <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
