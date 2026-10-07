@@ -1,56 +1,45 @@
 <UserControl x:Class="Main.Views.AnalysisView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:Main.Views">
   <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolVisibility" />
     <views:EmptyVisibilityConverter x:Key="EmptyVisibility" />
-    <views:TeamColumnsConverter x:Key="TeamColumns" />
-    <DataTemplate x:Key="PlayerTemplate">
-      <Button Margin="0,0,0,8" Padding="10" HorizontalContentAlignment="Stretch" Command="{Binding DataContext.SelectPlayerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip="点击查看完整最近15局">
-        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}" /></DataTrigger></Style.Triggers></Style></Button.Style>
-        <StackPanel>
-          <DockPanel>
-            <views:GameIcon IconId="{Binding Member.ChampionId}" Width="30" Height="30" DockPanel.Dock="Left" Margin="0,0,8,0" />
-            <TextBlock Text="{Binding Champion}" DockPanel.Dock="Right" FontSize="11" Foreground="{StaticResource PrimaryBrush}" MaxWidth="85" TextTrimming="CharacterEllipsis" ToolTip="{Binding Champion}" />
-            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-          </DockPanel>
-          <TextBlock Text="{Binding Summary}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,5" TextWrapping="Wrap" />
-          <ItemsControl ItemsSource="{Binding Matches}" ItemTemplate="{StaticResource WinLossStripItem}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="15" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          </ItemsControl>
-          <TextBlock Text="{Binding HistoryState}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,0" />
-        </StackPanel>
+    <Style x:Key="CardCaption" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="FontSize" Value="11" /><Setter Property="Foreground" Value="{StaticResource MutedBrush}" /><Setter Property="TextTrimming" Value="CharacterEllipsis" /></Style>
+    <Style x:Key="CardAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="5,1" /><Setter Property="FontSize" Value="11" /><Setter Property="MinWidth" Value="24" /></Style>
+    <DataTemplate x:Key="RecentMatch">
+      <Button Click="OnShowMatchDetails" Padding="0" Margin="0,0,0,4" Height="30" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Mode, StringFormat=查看{0}全员战绩}" ToolTip="点击查看该局全员战绩与装备符文">
+        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="BorderThickness" Value="3,0,0,0" /><Style.Triggers>
+          <DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Background" Value="{StaticResource AnalysisWinBackgroundBrush}" /><Setter Property="BorderBrush" Value="{StaticResource AnalysisWinBrush}" /></DataTrigger>
+          <DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Background" Value="{StaticResource AnalysisLossBackgroundBrush}" /><Setter Property="BorderBrush" Value="{StaticResource MatchDefeatBrush}" /></DataTrigger>
+        </Style.Triggers></Style></Button.Style>
+        <Grid Margin="3,0"><Grid.ColumnDefinitions><ColumnDefinition Width="26" /><ColumnDefinition Width="*" /><ColumnDefinition Width="74" /></Grid.ColumnDefinitions>
+          <views:GameIcon IconId="{Binding ChampionId}" Width="24" Height="24" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="3,0,0,0"><TextBlock Text="{Binding Mode}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode}" /><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding StartedAtText}" ToolTip="{Binding StartedAtText}" FontSize="9" TextTrimming="CharacterEllipsis" Foreground="{StaticResource MutedBrush}" /><TextBlock Grid.Column="1" Text="{Binding Result}" FontSize="10" FontWeight="Bold" Margin="4,0,0,0"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Foreground" Value="{StaticResource AnalysisWinBrush}" /></DataTrigger><DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Foreground" Value="{StaticResource MatchDefeatBrush}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid></StackPanel>
+          <Viewbox Grid.Column="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" Margin="3,0,0,0"><TextBlock FontFamily="Consolas" FontSize="13" FontWeight="Bold"><Run Text="{Binding Kills, Mode=OneWay}" Foreground="{StaticResource AnalysisWinBrush}" /><Run Text=" / " /><Run Text="{Binding Deaths, Mode=OneWay}" Foreground="{StaticResource MatchDefeatBrush}" /><Run Text=" / " /><Run Text="{Binding Assists, Mode=OneWay}" /></TextBlock></Viewbox>
+        </Grid>
       </Button>
     </DataTemplate>
-  </UserControl.Resources>
-  <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-        <StackPanel Margin="0,0,0,16"><TextBlock Text="对局分析" FontSize="22" FontWeight="SemiBold" /><TextBlock Text="{Binding RosterHint}" Style="{StaticResource Caption}" Margin="0,6,0,0" /></StackPanel>
-        <Grid Grid.Row="1">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
-          <UniformGrid>
-            <UniformGrid.Style><Style TargetType="UniformGrid"><Setter Property="Columns" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource TeamColumns}}" /><Style.Triggers><DataTrigger Binding="{Binding Enemies.Count}" Value="0"><Setter Property="Columns" Value="1" /></DataTrigger></Style.Triggers></Style></UniformGrid.Style>
-            <Border Style="{StaticResource Panel}" Padding="10" Margin="0,0,4,4">
-              <Grid><Grid.RowDefinitions><RowDefinition Height="32" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <TextBlock Text="{Binding AlliesLabel}" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}" />
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding Allies}" ItemTemplate="{StaticResource PlayerTemplate}" /></ScrollViewer>
-                <TextBlock Grid.Row="1" Text="等待队友信息" Style="{StaticResource Caption}" VerticalAlignment="Top" Visibility="{Binding Allies.Count, Converter={StaticResource EmptyVisibility}}" />
-              </Grid>
-            </Border>
-            <Border Padding="10" Margin="4,0,0,4">
-              <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Panel}"><Style.Triggers><DataTrigger Binding="{Binding Enemies.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Border.Style>
-              <Grid><Grid.RowDefinitions><RowDefinition Height="32" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <TextBlock Text="{Binding EnemiesLabel}" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}" />
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding Enemies}" ItemTemplate="{StaticResource PlayerTemplate}" /></ScrollViewer>
-                <TextBlock Grid.Row="1" Text="等待加载阶段公开对手信息" Style="{StaticResource Caption}" VerticalAlignment="Top" Visibility="{Binding Enemies.Count, Converter={StaticResource EmptyVisibility}}" />
-              </Grid>
-            </Border>
-          </UniformGrid>
-          <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="12">
-            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-              <TextBlock Text="{Binding SelectedPlayer.Name, TargetNullValue=选择玩家查看战绩, FallbackValue=选择玩家查看战绩}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
-              <TextBlock Grid.Row="1" Text="{Binding SelectedPlayer.Summary}" Style="{StaticResource Caption}" Margin="0,6,0,6" />
-              <TextBlock Grid.Row="2" Text="{Binding SelectedPlayer.HistoryState}" Style="{StaticResource Caption}" Margin="0,0,0,12" />
-              <views:MatchHistoryView Grid.Row="3" Matches="{Binding SelectedPlayer.Matches}" />
-            </Grid>
-          </Border>
+    <DataTemplate x:Key="PlayerCardTemplate">
+      <Border x:Name="PlayerCard" CornerRadius="7" BorderThickness="1" Padding="8" Margin="0,0,6,0" Background="{StaticResource AnalysisSurfaceBrush}">
+        <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="{StaticResource AnalysisBorderBrush}" /><Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource MatchVictoryBrush}" /></DataTrigger></Style.Triggers></Style></Border.Style>
+        <Grid><Grid.RowDefinitions><RowDefinition Height="44" /><RowDefinition Height="18" /><RowDefinition Height="22" /><RowDefinition Height="20" /><RowDefinition Height="22" /><RowDefinition Height="*" /><RowDefinition Height="23" /></Grid.RowDefinitions>
+          <Button Command="{Binding DataContext.SelectPlayerCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Padding="0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Name}">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><views:GameIcon IconId="{Binding Member.ChampionId}" Width="38" Height="38" HorizontalAlignment="Left" /><StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource MatchVictoryBrush}" /><Style.Triggers><DataTrigger Binding="{Binding Team}" Value="对手"><Setter Property="Foreground" Value="{StaticResource AnalysisOpponentBrush}" /></DataTrigger><DataTrigger Binding="{Binding Team}" Value="红方"><Setter Property="Foreground" Value="{StaticResource AnalysisOpponentBrush}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+              <TextBlock Text="{Binding LevelText}" Style="{StaticResource CardCaption}" Margin="0,3,0,0" />
+            </StackPanel></Grid>
+          </Button>
+          <TextBlock Grid.Row="1" Text="{Binding Champion}" Style="{StaticResource CardCaption}" ToolTip="{Binding Champion}" />
+          <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock FontSize="11"><Run Text="胜率 " Foreground="{StaticResource MutedBrush}" /><Run Text="{Binding WinRateText, Mode=OneWay}" FontWeight="Bold" /><Run Text="{Binding Matches.Count, Mode=OneWay, StringFormat= ({0})}" Foreground="{StaticResource MutedBrush}" /></TextBlock><TextBlock Grid.Column="1" FontSize="11" FontFamily="Consolas"><Run Text="KDA " Foreground="{StaticResource MutedBrush}" /><Run Text="{Binding KdaText, Mode=OneWay}" FontWeight="Bold" /></TextBlock></Grid>
+          <DockPanel Grid.Row="3"><TextBlock Text="全部模式 · 最近15局" Style="{StaticResource CardCaption}" /><Border Background="{StaticResource SurfaceBrush}" Padding="4,0" Margin="4,1,0,1" HorizontalAlignment="Right" Visibility="{Binding HasStreak, Converter={StaticResource BoolVisibility}}"><TextBlock Text="{Binding StreakText}" FontSize="10" Foreground="{StaticResource WarningBrush}" /></Border></DockPanel>
+          <Viewbox Grid.Row="4" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,2,0,3"><ItemsControl ItemsSource="{Binding HistoryChampionIds}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><views:GameIcon IconId="{Binding}" Width="15" Height="15" Margin="0,0,1,0" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Viewbox>
+          <Grid Grid.Row="5"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsControl ItemsSource="{Binding PageMatches}" ItemTemplate="{StaticResource RecentMatch}" /></ScrollViewer><TextBlock Text="{Binding HistoryState}" Style="{StaticResource CardCaption}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" Visibility="{Binding Matches.Count, Converter={StaticResource EmptyVisibility}}" /></Grid>
+          <Grid Grid.Row="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding HistoryState}" Style="{StaticResource CardCaption}" FontSize="9" ToolTip="{Binding HistoryState}" /><StackPanel Grid.Column="1" Orientation="Horizontal"><Button Content="‹" Style="{StaticResource CardAction}" Command="{Binding PreviousHistoryPageCommand}" IsEnabled="{Binding CanPreviousHistoryPage}" AutomationProperties.Name="上一页玩家战绩" /><TextBlock Text="{Binding HistoryPageText}" FontSize="10" Margin="4,0" /><Button Content="›" Style="{StaticResource CardAction}" Command="{Binding NextHistoryPageCommand}" IsEnabled="{Binding CanNextHistoryPage}" AutomationProperties.Name="下一页玩家战绩" /></StackPanel></Grid>
+          <Path Grid.RowSpan="7" Data="M0,0 L14,0 L14,14 Z" Fill="{StaticResource MatchVictoryBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-7,0" IsHitTestVisible="False" Visibility="{Binding IsSelected, Converter={StaticResource BoolVisibility}}" />
         </Grid>
-      </Grid>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid><Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="14" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid><Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="*" /></Grid.RowDefinitions><DockPanel Margin="0,0,6,6"><TextBlock Text="{Binding AlliesLabel}" FontSize="15" FontWeight="Bold" /><TextBlock Text="{Binding AlliesAnalysisSummary}" FontSize="11" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" ToolTip="各玩家已读取的最近15局汇总，胜率仅统计已知胜负；不是本场胜率预测。" /></DockPanel><ItemsControl Grid.Row="1" ItemsSource="{Binding Allies}" ItemTemplate="{StaticResource PlayerCardTemplate}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl><TextBlock Grid.Row="1" Text="等待公开的队友信息" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Visibility="{Binding Allies.Count, Converter={StaticResource EmptyVisibility}}" /></Grid>
+    <Grid Grid.Row="2"><Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="*" /></Grid.RowDefinitions><DockPanel Margin="0,0,6,6"><TextBlock Text="{Binding EnemiesLabel}" FontSize="15" FontWeight="Bold" /><TextBlock Text="{Binding EnemiesAnalysisSummary}" FontSize="11" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" ToolTip="各玩家已读取的最近15局汇总，胜率仅统计已知胜负；不是本场胜率预测。" /></DockPanel><ItemsControl Grid.Row="1" ItemsSource="{Binding Enemies}" ItemTemplate="{StaticResource PlayerCardTemplate}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl><TextBlock Grid.Row="1" Text="选人阶段对手身份尚未公开，等待公开名单" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" Visibility="{Binding Enemies.Count, Converter={StaticResource EmptyVisibility}}" /></Grid>
+  </Grid>
 </UserControl>

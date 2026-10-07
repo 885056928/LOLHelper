@@ -14,6 +14,14 @@
   <SolidColorBrush x:Key="MatchDefeatBrush" Color="#E56268" />
   <SolidColorBrush x:Key="MatchVictoryBackgroundBrush" Color="#263634" />
   <SolidColorBrush x:Key="MatchDefeatBackgroundBrush" Color="#38272B" />
+  <!-- 对局分析按参考图使用深色玩家卡片和蓝胜红负，不改变个人战绩详情的配色。 -->
+  <SolidColorBrush x:Key="AnalysisBackgroundBrush" Color="#101317" />
+  <SolidColorBrush x:Key="AnalysisSurfaceBrush" Color="#171A1D" />
+  <SolidColorBrush x:Key="AnalysisBorderBrush" Color="#34373B" />
+  <SolidColorBrush x:Key="AnalysisWinBrush" Color="#4AA7FF" />
+  <SolidColorBrush x:Key="AnalysisWinBackgroundBrush" Color="#203443" />
+  <SolidColorBrush x:Key="AnalysisLossBackgroundBrush" Color="#402B30" />
+  <SolidColorBrush x:Key="AnalysisOpponentBrush" Color="#748DFF" />
   <FontFamily x:Key="NavigationIconFont">pack://application:,,,/Main;component/Assets/Fonts/#iconfont</FontFamily>
   <Style TargetType="Window">
     <Setter Property="Icon" Value="pack://application:,,,/Main;component/Assets/AppIcon/app.ico" />

@@ -101,6 +101,8 @@ public sealed class MainViewModel : ObservableObject
     public bool IsInChampionSelect => _phase == "ChampSelect";
     public string AlliesLabel => Allies.FirstOrDefault()?.Member.Team == "蓝方" ? "蓝方（本人队伍未确定）" : "队友";
     public string EnemiesLabel => Enemies.FirstOrDefault()?.Member.Team == "红方" ? "红方（本人队伍未确定）" : "对手";
+    public string AlliesAnalysisSummary => AnalysisSummary(Allies);
+    public string EnemiesAnalysisSummary => AnalysisSummary(Enemies);
     public string RosterHint => _phase == "ChampSelect" ? "选人阶段：展示可见队友；匿名玩家保留占位。" :
         _phase is "GameStart" or "InProgress" or "Reconnect" ? "展示双方可见玩家 · 全部模式最近15局 · 点击玩家查看明细" : "进入选人或加载阶段后自动读取队伍。";
     public IReadOnlyList<MatchRecord> RecentPersonalMatches => PersonalMatches.Take(15).ToArray();
@@ -389,9 +391,11 @@ public sealed class MainViewModel : ObservableObject
                     var player = row.Member.Puuid == _profile!.Puuid ? _profile : await api.ResolvePlayerAsync(row.Member, token);
                     token.ThrowIfCancellationRequested();
                     row.Name = string.IsNullOrWhiteSpace(player.Name) ? "玩家" : player.Name;
+                    row.Level = player.Level;
                     var history = player.Puuid == _profile.Puuid && PersonalMatches.Count > 0 ? RecentPersonalMatches : await api.GetHistoryAsync(player, token);
                     token.ThrowIfCancellationRequested();
                     row.SetHistory(history);
+                    NotifyTeamLabels();
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
                 {
@@ -464,8 +468,16 @@ public sealed class MainViewModel : ObservableObject
 
     private void NotifyTeamLabels()
     {
+        OnPropertyChanged(nameof(AlliesAnalysisSummary));
+        OnPropertyChanged(nameof(EnemiesAnalysisSummary));
         OnPropertyChanged(nameof(AlliesLabel));
         OnPropertyChanged(nameof(EnemiesLabel));
+    }
+    private static string AnalysisSummary(IEnumerable<PlayerRowViewModel> rows)
+    {
+        var players = rows.ToArray();
+        var loaded = players.Count(x => x.Matches.Count > 0);
+        return loaded == 0 ? "等待公开战绩" : $"已读取 {loaded}/{players.Length} 人 · " + PlayerRowViewModel.Summarize(players.SelectMany(x => x.Matches));
     }
 
     internal MatchDetailsViewModel CreateMatchDetails(MatchRecord match) => new(match, _profile, _demo);
@@ -564,10 +576,12 @@ public sealed class MainViewModel : ObservableObject
             var history = Enumerable.Range(0, 15).Select(i => new MatchRecord(1000 + player * 20 + i, DateTimeOffset.UtcNow.AddHours(-i * 3), championId, row.Champion,
                 i % 3 == 0 ? 450 : 420, LcuJson.QueueName(i % 3 == 0 ? 450 : 420), (i + player) % 3 != 0, 6 + i % 7, 2 + i % 4, 8 + i % 8, 170 + i * 3, 1800 + i * 20)
             { ItemIds = [3089, 3020, 3157, 3135, 4645, 0, 3363], SpellIds = [4, 14], PerkIds = [8112, 8126, 8140, 8135, 8226, 8210, 8100, 8200] }).ToArray();
+            row.Level = 128 + player;
             row.SetHistory(history);
             (player < 5 ? Allies : Enemies).Add(row);
             if (player == 0) foreach (var match in history) PersonalMatches.Add(match);
         }
+        NotifyTeamLabels();
         SelectedPlayer = Allies[0];
         SelectedPage = 1;
         PersonalState = "全部模式 · 每页10条 · 演示数据";

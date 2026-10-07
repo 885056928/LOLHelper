@@ -1,17 +1,21 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Input;
 using LCU_API;
 
 namespace Main.ViewModels;
 
-public sealed class PlayerRowViewModel(RosterMember member) : ObservableObject
+public sealed class PlayerRowViewModel : ObservableObject
 {
     #region 属性
-    private string _name = string.IsNullOrWhiteSpace(member.Name) ? "正在读取玩家…" : member.Name;
+    private const int HistoryPageSize = 6;
+    private int _historyPage;
+    private int? _level;
+    private string _name;
     private string _champion = "尚未选择";
     private bool _isSelected;
-    private string _historyState = member.IsAnonymous ? "身份未公开，无法查询战绩" : "正在读取最近15局…";
-    public RosterMember Member { get; private set; } = member;
+    private string _historyState;
+    public RosterMember Member { get; private set; }
     public string Key => Member.Team + ":" + Member.Slot;
     public string Name { get => _name; set { if (Set(ref _name, value)) OnPropertyChanged(nameof(Initial)); } }
     public string Initial => StringInfo.GetNextTextElement(Name);
@@ -21,9 +25,48 @@ public sealed class PlayerRowViewModel(RosterMember member) : ObservableObject
     public string HistoryState { get => _historyState; set => Set(ref _historyState, value); }
     public ObservableCollection<MatchRecord> Matches { get; } = [];
     public string Summary => Matches.Count == 0 ? "暂无可用战绩" : Summarize(Matches);
+    public int? Level { get => _level; set { if (Set(ref _level, value)) OnPropertyChanged(nameof(LevelText)); } }
+    public string LevelText => Level is > 0 ? $"等级 {Level}" : Member.IsAnonymous ? "身份未公开" : "等待读取资料";
+    // 翻页只改变展示范围；统计始终使用全部已读取战绩，未知胜负不作为败局。
+    public string WinRateText => Matches.Count(x => x.Win is not null) is var known && known > 0
+        ? (Matches.Count(x => x.Win == true) * 100.0 / known).ToString("0", CultureInfo.InvariantCulture) + "%" : "—";
+    public string KdaText => Matches.Count == 0 ? "—" : Matches.Sum(x => x.Deaths) is var deaths && deaths > 0
+        ? (Matches.Sum(x => x.Kills + x.Assists) / (double)deaths).ToString("0.00", CultureInfo.InvariantCulture) : "完美";
+    public string StreakText
+    {
+        get
+        {
+            var result = Matches.FirstOrDefault()?.Win;
+            // 未知结果中断连续胜负，不能跳过它拼成连胜标签。
+            if (result is null) return "";
+            var count = Matches.TakeWhile(x => x.Win == result).Count();
+            return count >= 2 ? $"{count}连{(result == true ? "胜" : "败")}" : "";
+        }
+    }
+    public bool HasStreak => StreakText.Length > 0;
+    public IReadOnlyList<int> HistoryChampionIds => Matches.Select(x => x.ChampionId).ToArray();
+    public IReadOnlyList<MatchRecord> PageMatches => Matches.Skip(_historyPage * HistoryPageSize).Take(HistoryPageSize).ToArray();
+    public int HistoryPageCount => Math.Max(1, (Matches.Count + HistoryPageSize - 1) / HistoryPageSize);
+    public string HistoryPageText => $"{_historyPage + 1} / {HistoryPageCount}";
+    public bool CanPreviousHistoryPage => _historyPage > 0;
+    public bool CanNextHistoryPage => _historyPage + 1 < HistoryPageCount;
+    #endregion
+
+    #region 命令
+    public ICommand PreviousHistoryPageCommand { get; }
+    public ICommand NextHistoryPageCommand { get; }
     #endregion
 
     #region 方法
+    public PlayerRowViewModel(RosterMember member)
+    {
+        Member = member;
+        _name = string.IsNullOrWhiteSpace(member.Name) ? "正在读取玩家…" : member.Name;
+        _historyState = member.IsAnonymous ? "身份未公开，无法查询战绩" : "正在读取最近15局…";
+        PreviousHistoryPageCommand = new RelayCommand(_ => MoveHistoryPage(-1));
+        NextHistoryPageCommand = new RelayCommand(_ => MoveHistoryPage(1));
+    }
+
     public void UpdateMember(RosterMember value, string championName)
     {
         Member = value;
@@ -37,6 +80,24 @@ public sealed class PlayerRowViewModel(RosterMember member) : ObservableObject
         foreach (var match in matches) Matches.Add(match with { ChampionName = Main.Assets.GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName) });
         HistoryState = matches.Count == 0 ? "没有可用的历史记录" : $"已读取 {matches.Count} 局 · 全部模式";
         OnPropertyChanged(nameof(Summary));
+        _historyPage = 0;
+        foreach (var property in new[] { nameof(WinRateText), nameof(KdaText), nameof(StreakText), nameof(HasStreak), nameof(HistoryChampionIds) })
+            OnPropertyChanged(property);
+        NotifyHistoryPage();
+    }
+    private void MoveHistoryPage(int offset)
+    {
+        var next = _historyPage + offset;
+        if (next < 0 || next >= HistoryPageCount) return;
+        _historyPage = next;
+        NotifyHistoryPage();
+    }
+    private void NotifyHistoryPage()
+    {
+        OnPropertyChanged(nameof(PageMatches));
+        OnPropertyChanged(nameof(HistoryPageText));
+        OnPropertyChanged(nameof(CanPreviousHistoryPage));
+        OnPropertyChanged(nameof(CanNextHistoryPage));
     }
     public static string Summarize(IEnumerable<MatchRecord> history)
     {

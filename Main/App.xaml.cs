@@ -35,7 +35,7 @@ public partial class App : Application
             if (int.TryParse(ArgumentValue(e.Args, "--page"), out var page)) model.SelectedPage = page;
             Window window = e.Args.Contains("--match-details") && model.PersonalMatches.Count > 0
                 ? new Views.MatchDetailsWindow(model.CreateMatchDetails(model.PersonalMatches[0]))
-                : e.Args.Contains("--analysis") ? new Views.AnalysisWindow(model) : new MainWindow(model, demo);
+                : e.Args.Contains("--analysis") || e.Args.Contains("--analysis-full") ? new Views.AnalysisWindow(model) : new MainWindow(model, demo);
             if (int.TryParse(ArgumentValue(e.Args, "--width"), out var width)) window.Width = width;
             MainWindow = window;
             if (window is Views.MatchDetailsWindow or Views.AnalysisWindow) window.Closed += (_, _) => Shutdown(0);
