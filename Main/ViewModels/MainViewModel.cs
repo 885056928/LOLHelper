@@ -99,6 +99,8 @@ public sealed class MainViewModel : ObservableObject
     public MatchDetailsViewModel? PersonalDetails { get => _personalDetails; private set => Set(ref _personalDetails, value); }
     public string PhaseText => PhaseLabel(_phase);
     public bool IsInChampionSelect => _phase == "ChampSelect";
+    public bool ShowAnalysisEnemies => _phase is "GameStart" or "InProgress" or "Reconnect";
+    public bool IsAnalysisAvailable => IsInChampionSelect || ShowAnalysisEnemies;
     public string AlliesLabel => Allies.FirstOrDefault()?.Member.Team == "蓝方" ? "蓝方（本人队伍未确定）" : "队友";
     public string EnemiesLabel => Enemies.FirstOrDefault()?.Member.Team == "红方" ? "红方（本人队伍未确定）" : "对手";
     public string AlliesAnalysisSummary => AnalysisSummary(Allies);
@@ -552,6 +554,9 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(PhaseText));
         OnPropertyChanged(nameof(RosterHint));
         OnPropertyChanged(nameof(IsInChampionSelect));
+        // 选人到加载属于同一分析流程，通知窗口切换布局而不是关闭重建。
+        OnPropertyChanged(nameof(ShowAnalysisEnemies));
+        OnPropertyChanged(nameof(IsAnalysisAvailable));
         _refreshRequested = true;
         return true;
     }

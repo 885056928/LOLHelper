@@ -4,9 +4,9 @@
 
 | 能力 | 统一实现 | 行为与验证 |
 | --- | --- | --- |
-| 导航 | MainViewModel.NavigateCommand | 个人概览、战绩、图标资料保持主窗口页面；“对局分析”在选人期间打开或激活独立窗口 |
+| 导航 | MainViewModel.NavigateCommand | 个人概览、战绩、图标资料保持主窗口页面；“对局分析”在选人、加载及游戏中打开或激活独立窗口 |
 | 窗口外观 | Theme.xaml / WindowTitleBar / WindowChrome | 全部窗口复用炭灰绿色主题与圆角标题栏；置顶、最小化、最大化/还原、关闭有中文工具提示与自动化名称，关闭经过宿主既有清理；图标导航保留 Tab 与按钮键盘语义 |
-| 选人分析窗口 | IsInChampionSelect / MainWindow / AnalysisWindow | 进入 ChampSelect 自动打开且同一阶段只有一份；退出或断连关闭，主窗口退出一并关闭；手动关闭后可重开，共享既有监控，不另发轮询 |
+| 选人分析窗口 | IsAnalysisAvailable / ShowAnalysisEnemies / MainWindow / AnalysisWindow | 选人自动打开并只显示五位队友；GameStart/InProgress/Reconnect 保留同一窗口并显示双方，结算/大厅/断连关闭，主窗口退出一并关闭。选人窗口默认540高，双队默认940高，只在单双队布局变化时调节；正常游戏阶段不覆盖用户调整。手动关闭后在上述阶段可重开，共享既有监控，不另发轮询 |
 | 战绩选择与分页 | PersonalPageMatches / PersonalMatchList / SelectedPersonalMatch；Views/MatchHistoryView | 个人页保留当前查询范围内全部返回记录，每页10条全部可见，禁用列表横纵滚动并按空间适配，显示总数和页码，首末页禁用对应按钮；翻页选中该页第一局，点击/方向键选择后右侧读取全员，当前及隐藏页刷新按 GameId 保留选择并定位所属页，已移除场次回到第一页，空数据清除选择；分析视图改用上下两队玩家卡片，每卡独立六局分页查看全部最近十五局，末页显示实际条数；默认窗口每卡六局完整可见，较矮窗口仅卡片战绩区滚动 |
 | 队伍选择 | SelectPlayerCommand | 选择玩家只高亮卡片边框和右上角标，不修改客户端；卡片战绩行打开复用的历史全员详情 |
 | 历史全员详情 | MatchDetailsViewModel / MatchTeamViewModel / MatchDetailsView / MatchDetailsWindow | 个人页右侧与分析页独立窗口共享分组视图，队伍和玩家行均分剩余高度，表格铺满可用宽度，全部玩家与字段在单行内适配，无横纵滚动条；读取所选 GameId，按参与者编号归属身份与配置，依真实 TeamId 分组并优先本人队伍，不固定双方各五人；未知或冲突胜负不猜测，金币有缺失不显示伪造汇总。个人页立即撤下旧内容并取消、等待旧请求，失败可重新读取，账号切换/退出等待释放；独立窗口保留关闭/Esc 生命周期 |
@@ -16,7 +16,7 @@
 | 等级经验 | PlayerProfile / MainViewModel.ProfileExperiencePercent | 本级已获得经验除以客户端升级阈值，只有百分比时直接显示百分比；零经验有效，缺失/非法计数不伪造为零；跟随个人资料更新，进度为只读绑定 |
 | 图标资料 | IconLibraryViewModel | 原生分类下拉与本地即时搜索，支持名称/部分 ID；每页 60 张，点击或方向键选择后显示完整说明，空结果清除旧说明，清除后搜索框恢复焦点 |
 | 滚动条 | Themes/Theme.xaml | 应用全局 ScrollBar 样式，保持可见与键盘可操作；分析与资料页保留独立滚动区域；个人战绩列表与历史全员详情完整适配，不使用滚动条 |
-| 分析卡片 | AnalysisView / PlayerRowViewModel | 双队伍上下排列、同队横排，英雄条保留十五局顺序；胜率排除未知胜负，KDA使用总击杀助攻/总死亡，零死亡显示完美，未知结果中断连胜/连败；等级来自既有玩家资料，无额外API。队伍头仅汇总已读取战绩，不预测本场胜率；匿名和无公开对手保留提示，刷新重置卡片页码，分页不改变统计范围 |
+| 分析卡片 | AnalysisView / PlayerRowViewModel | 双队伍上下排列、同队横排，英雄条保留十五局顺序；胜率排除未知胜负，KDA使用总击杀助攻/总死亡，零死亡显示完美，未知结果中断连胜/连败；等级来自既有玩家资料，无额外API。队伍头仅汇总已读取战绩，不预测本场胜率；匿名保留提示，选人隐藏对手区域，加载/游戏中无公开对手时保留等待提示，刷新重置卡片页码，分页不改变统计范围 |
 | 状态反馈 | MainViewModel.Notice / 每行 HistoryState | 固定顶部状态与局部错误；断连保留个人最后读取内容并说明连接状态，清除过期对局队伍 |
 | 异步 | RunAsync / LoadContentAsync | 单一阶段监控与受控数据任务；阶段/账号变化时取消并等待旧任务；退出等待全部任务释放 |
 

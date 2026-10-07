@@ -32,7 +32,7 @@
         <StackPanel HorizontalAlignment="Center" Margin="0,5,0,0">
           <Button Content="&#xe627;" ToolTip="个人概览" AutomationProperties.Name="个人概览" Style="{StaticResource OverviewNavigation}" Command="{Binding NavigateCommand}" CommandParameter="0" />
           <Button Content="&#xe64f;" ToolTip="个人战绩" AutomationProperties.Name="个人战绩" Style="{StaticResource HistoryNavigation}" Command="{Binding NavigateCommand}" CommandParameter="1" />
-          <Button x:Name="AnalysisButton" Content="&#xe687;" Style="{StaticResource NavigationButton}" AutomationProperties.Name="对局分析" Click="OnOpenAnalysis" IsEnabled="{Binding IsInChampionSelect}" ToolTip="对局分析：英雄选择时自动打开；选人期间可点击重新打开。" />
+          <Button x:Name="AnalysisButton" Content="&#xe687;" Style="{StaticResource NavigationButton}" AutomationProperties.Name="对局分析" Click="OnOpenAnalysis" IsEnabled="{Binding IsAnalysisAvailable}" ToolTip="对局分析：选人显示五位队友，加载与游戏中显示双方；可点击重新打开。" />
           <Button Content="&#xe8b7;" ToolTip="图标资料" AutomationProperties.Name="图标资料" Style="{StaticResource IconsNavigation}" Command="{Binding NavigateCommand}" CommandParameter="3" />
         </StackPanel>
       </Border>

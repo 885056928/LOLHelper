@@ -32,7 +32,7 @@ public partial class MainWindow : Window
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.IsInChampionSelect)) UpdateAnalysisWindow();
+        if (e.PropertyName == nameof(MainViewModel.IsAnalysisAvailable)) UpdateAnalysisWindow();
     }
 
     private void OnOpenAnalysis(object sender, RoutedEventArgs e) => UpdateAnalysisWindow(activate: true);
@@ -40,10 +40,10 @@ public partial class MainWindow : Window
     private void UpdateAnalysisWindow(bool activate = false)
     {
         if (_closeRequested) return;
-        if (!_viewModel.IsInChampionSelect) { _analysisWindow?.Close(); return; }
+        if (!_viewModel.IsAnalysisAvailable) { _analysisWindow?.Close(); return; }
         if (_analysisWindow is null)
         {
-            // 独立窗口不随主窗口最小化；同一选人阶段最多保留一个实例。
+            // 选人、加载与游戏中共用一个窗口；结算、回大厅或断连时结束展示。
             _analysisWindow = new Views.AnalysisWindow(_viewModel);
             _analysisWindow.Closed += OnAnalysisClosed;
             _analysisWindow.Show();

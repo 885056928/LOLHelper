@@ -68,6 +68,28 @@ internal static class AnalysisCardTests
         window.Close();
         model.ApplyGamePhase("ChampSelect");
         SelfTests.Equal(model.Enemies.Count, 0, "选人未公开的对手不伪造卡片");
+        var selectingModel = new MainViewModel();
+        selectingModel.LoadDemo("ChampSelect");
+        var selectingWindow = new Views.AnalysisWindow(selectingModel);
+        selectingWindow.Show();
+        await selectingWindow.Dispatcher.InvokeAsync(selectingWindow.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(Descendants<Border>(selectingWindow).Count(x => x.Name == "PlayerCard"), 5, "英雄选择仅显示五位队友");
+        var opponentPanel = Descendants<Grid>(selectingWindow).Single(x => x.Name == "OpponentPanel");
+        SelfTests.Equal(opponentPanel.IsVisible, false, "英雄选择隐藏整个对手区域");
+        SelfTests.Equal(selectingWindow.Height, 540d, "选人窗口使用单队伍紧凑高度");
+        selectingModel.ApplyGamePhase("GameStart");
+        var publicRoster = new MainViewModel();
+        publicRoster.LoadDemo("GameStart");
+        foreach (var ally in publicRoster.Allies) selectingModel.Allies.Add(ally);
+        foreach (var enemy in publicRoster.Enemies) selectingModel.Enemies.Add(enemy);
+        await selectingWindow.Dispatcher.InvokeAsync(selectingWindow.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(Descendants<Border>(selectingWindow).Count(x => x.Name == "PlayerCard"), 10, "同一窗口进入加载后显示双方十人");
+        SelfTests.Equal(opponentPanel.IsVisible, true, "进入加载后显示对手区域");
+        SelfTests.Equal(selectingWindow.Height, 940d, "进入加载后展开双队伍窗口高度");
+        selectingWindow.Height = 850;
+        selectingModel.ApplyGamePhase("InProgress");
+        SelfTests.Equal(selectingWindow.Height, 850d, "游戏阶段更新不覆盖用户调整的窗口高度");
+        selectingWindow.Close();
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject

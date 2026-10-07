@@ -309,7 +309,14 @@ internal static class SelfTests
         Equal(FindAnalysis(), null, "选人期间允许手动关闭分析窗口");
         ((System.Windows.Controls.Button)mainWindow.FindName("AnalysisButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         Equal(FindAnalysis()?.IsVisible, true, "选人期间点击导航可以重新打开窗口");
-        foreach (var exitPhase in new[] { "GameStart", "Lobby", "None" })
+        var retainedAnalysis = FindAnalysis();
+        foreach (var gamePhase in new[] { "GameStart", "InProgress", "Reconnect" })
+        {
+            model.ApplyGamePhase(gamePhase);
+            Equal(FindAnalysis(), retainedAnalysis, $"进入 {gamePhase} 保留同一个分析窗口");
+            Equal(model.ShowAnalysisEnemies, true, "加载与游戏阶段显示双方区域");
+        }
+        foreach (var exitPhase in new[] { "EndOfGame", "Lobby", "None" })
         {
             model.ApplyGamePhase(exitPhase);
             Equal(FindAnalysis(), null, $"退出到 {exitPhase} 关闭分析窗口");
