@@ -11,6 +11,7 @@
 | 队伍选择 | SelectPlayerCommand | 选择玩家只高亮卡片边框和右上角标，不修改客户端；卡片战绩行打开复用的历史全员详情 |
 | 历史全员详情 | MatchDetailsViewModel / MatchTeamViewModel / MatchDetailsView / MatchDetailsWindow | 个人页右侧与分析页独立窗口共享分组视图，队伍和玩家行均分剩余高度，表格铺满可用宽度，全部玩家与字段在单行内适配，无横纵滚动条；读取所选 GameId，按参与者编号归属身份与配置，依真实 TeamId 分组并优先本人队伍，不固定双方各五人；未知或冲突胜负不猜测，金币有缺失不显示伪造汇总。个人页立即撤下旧内容并取消、等待旧请求，失败可重新读取，账号切换/退出等待释放；独立窗口保留关闭/Esc 生命周期 |
 | 开关 | 原生 CheckBox | 自动接受默认开启，始终可关闭；仅 ReadyCheck 的本人未响应状态允许发送接受。自动开始默认关闭，EndOfGame 返回房间、实际房间内至少10秒后复核账号/房主/开局条件；未就绪继续等待，发送前复核阶段及开关，关闭与断连取消倒计时，未知写入结果重连不重发，提示显示于既有状态栏 |
+| 自动点赞 | AutoHonorEnabled / LcuClient.CheckAndHonorAsync | 默认关闭；结算优先组队好友，再随机真实队友，按票池及已点赞名单限制；名单未知有界等待，排除本人/机器人/对手；选择和整单提交完成后才允许自动返回房间，写入前复核身份/本局/阶段/开关；同局未知写入重连不重发，约30秒预算耗尽停止本局处理并提示手动确认，关闭开关解除等待 |
 | 图标 | Views/GameIcon + Assets/GameIconCatalog | 仅加载已下载的本地 PNG，按类别与 ID 映射，Tooltip 显示名称及效果说明；空槽和缺图保留占位及提示 |
 | 账号头像 | MainViewModel.ProfileIcon / LcuClient.GetProfileIconAsync | 依照当前账号 profileIconId 从已认证的本机客户端读取，独立于战绩英雄；更换头像/账号自动更新，断连清空旧图；缺失、失败和演示显示占位及提示，刷新可重试；受控任务取消或身份变更后旧响应不得覆盖当前头像 |
 | 等级经验 | PlayerProfile / MainViewModel.ProfileExperiencePercent | 本级已获得经验除以客户端升级阈值，只有百分比时直接显示百分比；零经验有效，缺失/非法计数不伪造为零；跟随个人资料更新，进度为只读绑定 |

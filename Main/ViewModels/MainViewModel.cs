@@ -18,6 +18,7 @@ public sealed class MainViewModel : ObservableObject
     private LcuClient? _api;
     private readonly ReadyCheckAcceptanceState _acceptance = new();
     private readonly AutoMatchmakingState _autoMatchmaking = new();
+    private readonly AutoHonorState _autoHonor = new();
     private PlayerProfile? _profile;
     private CancellationTokenSource? _contentCancellation;
     private Task _contentTask = Task.CompletedTask;
@@ -36,6 +37,7 @@ public sealed class MainViewModel : ObservableObject
     private string _lastUpdated = "尚未读取";
     private bool _autoAcceptEnabled = true;
     private bool _autoStartEnabled;
+    private bool _autoHonorEnabled;
     private bool _isLoading;
     private bool _demo;
     private int _selectedPage;
@@ -56,6 +58,15 @@ public sealed class MainViewModel : ObservableObject
     public string PersonalState { get => _personalState; private set => Set(ref _personalState, value); }
     public string LastUpdated { get => _lastUpdated; private set => Set(ref _lastUpdated, value); }
     public bool AutoAcceptEnabled { get => _autoAcceptEnabled; set => Set(ref _autoAcceptEnabled, value); }
+    public bool AutoHonorEnabled
+    {
+        get => _autoHonorEnabled;
+        set
+        {
+            if (!Set(ref _autoHonorEnabled, value)) return;
+            Notice = value ? "已开启自动点赞：优先组队好友，其余随机队友。" : "已关闭自动点赞。";
+        }
+    }
     public bool AutoStartEnabled
     {
         get => _autoStartEnabled;
@@ -219,7 +230,7 @@ public sealed class MainViewModel : ObservableObject
         {
             var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
             if (connection is null) { ConnectionStatus = "等待客户端"; return; }
-            _api = new LcuClient(connection, _acceptance, _autoMatchmaking);
+            _api = new LcuClient(connection, _acceptance, _autoMatchmaking, _autoHonor);
             ApplyProfile(await _api.GetCurrentProfileAsync(token));
             PersonalMatches.Clear();
             NotifyPersonalSummary();
@@ -257,10 +268,22 @@ public sealed class MainViewModel : ObservableObject
             // 接受结果不确定时保持监控生命周期的标记，重连也不重发，直到观察到确认阶段结束。
             Notice = "自动接受未确认：" + FriendlyError(ex) + " 本次不重复提交，可在游戏客户端确认。";
         }
+        var honor = new AutoHonorResult("", true);
         try
         {
-            var autoStart = await _api.CheckAndStartNextAsync(() => AutoStartEnabled && !_demo, phase, _profile!.Puuid, token);
-            if (!string.IsNullOrWhiteSpace(autoStart)) Notice = autoStart;
+            honor = await _api.CheckAndHonorAsync(() => AutoHonorEnabled && !_demo, phase, _profile!.Puuid, token);
+            if (!string.IsNullOrWhiteSpace(honor.Message)) Notice = honor.Message;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            // 点赞选择或整单提交失败时暂停自动返回，下一轮读取票单或等待有界超时。
+            honor = new AutoHonorResult("自动点赞未完成：" + FriendlyError(ex) + " 请在客户端确认。", false);
+            Notice = honor.Message;
+        }
+        try
+        {
+            var autoStart = await _api.CheckAndStartNextAsync(() => AutoStartEnabled && !_demo && honor.CanReturnToLobby, phase, _profile!.Puuid, token);
+            if (!string.IsNullOrWhiteSpace(autoStart)) Notice = string.IsNullOrWhiteSpace(honor.Message) ? autoStart : honor.Message + " " + autoStart;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
         {
@@ -307,6 +330,7 @@ public sealed class MainViewModel : ObservableObject
     internal bool ApplyProfile(PlayerProfile profile)
     {
         _autoMatchmaking.BindAccount(profile.Puuid);
+        _autoHonor.BindAccount(profile.Puuid);
         _personalDetailsStopped = false;
         var iconChanged = _profile is null || _profile.Puuid != profile.Puuid || _profile.ProfileIconId != profile.ProfileIconId;
         _profile = profile;
