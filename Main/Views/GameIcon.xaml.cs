@@ -6,6 +6,13 @@ namespace Main.Views;
 
 public partial class GameIcon : UserControl
 {
+    public GameIcon()
+    {
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
     public static readonly DependencyProperty CategoryProperty = DependencyProperty.Register(nameof(Category), typeof(string), typeof(GameIcon), new PropertyMetadata("champions", OnChanged));
     public static readonly DependencyProperty IconIdProperty = DependencyProperty.Register(nameof(IconId), typeof(object), typeof(GameIcon), new PropertyMetadata(null, OnChanged));
     private static readonly DependencyPropertyKey IconPathPropertyKey = DependencyProperty.RegisterReadOnly(nameof(IconPath), typeof(string), typeof(GameIcon), new PropertyMetadata(null));
@@ -17,7 +24,14 @@ public partial class GameIcon : UserControl
     public string IconHint => (string)GetValue(IconHintPropertyKey.DependencyProperty);
     public string Fallback => (string)GetValue(FallbackPropertyKey.DependencyProperty);
 
-    public GameIcon() => InitializeComponent();
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        GameIconCatalog.Changed += OnCatalogChanged;
+        OnChanged(this, new DependencyPropertyChangedEventArgs());
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e) => GameIconCatalog.Changed -= OnCatalogChanged;
+    private void OnCatalogChanged(object? sender, EventArgs e) => OnChanged(this, new DependencyPropertyChangedEventArgs());
     private void OnImageFailed(object sender, ExceptionRoutedEventArgs e)
     {
         // 文件被移除或损坏时保留可识别的占位，不让图片错误终止界面。

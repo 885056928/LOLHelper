@@ -5,6 +5,21 @@ namespace Main.Diagnostics;
 
 internal static class LiveProbe
 {
+    /// <summary>仅执行资料库版本检查与资源更新，不启动主窗口监控或发送游戏操作。</summary>
+    public static async Task<string> UpdateIconsAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        var connection = await LcuConnectionDiscovery.DiscoverAsync(timeout.Token);
+        if (connection is null) throw new InvalidOperationException("请先打开已登录的英雄联盟客户端。");
+        using var api = new LcuClient(connection);
+        var version = await api.GetGameVersionAsync(timeout.Token);
+        var bundled = Assets.GameIconCatalog.BundledEntries.Select(entry => new IconDatabaseEntry(entry.Category, entry.Id, entry.Name,
+            entry.File, entry.Variant, entry.Description, entry.SourceUrl, true, Sha256: entry.Sha256)).ToArray();
+        var result = await api.UpdateIconDatabaseAsync(version, IconDatabase.DefaultDirectory, bundled, ViewModels.MainViewModel.ValidateIconImage, token: timeout.Token);
+        return JsonSerializer.Serialize(new { Status = "Passed", Version = version, result.Changed, result.Database.ResourceVersion,
+            result.Database.UpdatedAt, Count = result.Database.Entries.Count });
+    }
+
     public static async Task<string> RunAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));

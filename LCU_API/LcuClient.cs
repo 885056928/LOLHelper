@@ -19,17 +19,10 @@ public sealed class ReadyCheckAcceptanceState
 
 public sealed partial class LcuClient : IDisposable
 {
-    private readonly HttpClient _client;
-    private readonly HttpClient _gameClient;
-    private readonly ReadyCheckAcceptanceState _acceptance;
-    private readonly AutoMatchmakingState _autoMatchmaking;
-    private readonly AutoHonorState _autoHonor;
-    private IReadOnlyDictionary<int, string> _champions = new Dictionary<int, string>();
-
     public LcuClient(LcuConnection connection, ReadyCheckAcceptanceState? acceptance = null, AutoMatchmakingState? autoMatchmaking = null, AutoHonorState? autoHonor = null)
         : this(CreateLocalClient(connection.Port, connection.Token), acceptance, autoMatchmaking, autoHonor) { }
 
-    public LcuClient(HttpClient client, ReadyCheckAcceptanceState? acceptance = null, AutoMatchmakingState? autoMatchmaking = null, AutoHonorState? autoHonor = null)
+    public LcuClient(HttpClient client, ReadyCheckAcceptanceState? acceptance = null, AutoMatchmakingState? autoMatchmaking = null, AutoHonorState? autoHonor = null, HttpClient? resourceClient = null)
     {
         if (client.BaseAddress is not { Scheme: "https", Host: "127.0.0.1" })
             throw new ArgumentException("客户端接口只允许 HTTPS 回环地址。", nameof(client));
@@ -38,7 +31,17 @@ public sealed partial class LcuClient : IDisposable
         _autoMatchmaking = autoMatchmaking ?? new AutoMatchmakingState();
         _autoHonor = autoHonor ?? new AutoHonorState();
         _gameClient = CreateLocalClient(2999);
+        // 公网资源使用独立连接，不能携带客户端凭据；拒绝重定向，避免下载源悄然改变。
+        _resourceClient = resourceClient ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(12) };
     }
+
+    private readonly HttpClient _client;
+    private readonly HttpClient _gameClient;
+    private readonly HttpClient _resourceClient;
+    private readonly ReadyCheckAcceptanceState _acceptance;
+    private readonly AutoMatchmakingState _autoMatchmaking;
+    private readonly AutoHonorState _autoHonor;
+    private IReadOnlyDictionary<int, string> _champions = new Dictionary<int, string>();
 
     private static HttpClient CreateLocalClient(int port, string? token = null)
     {
@@ -194,5 +197,6 @@ public sealed partial class LcuClient : IDisposable
     {
         _client.Dispose();
         _gameClient.Dispose();
+        _resourceClient.Dispose();
     }
 }

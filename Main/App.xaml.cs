@@ -26,6 +26,12 @@ public partial class App : Application
                 Shutdown(0);
                 return;
             }
+            if (e.Args.Contains("--update-icons"))
+            {
+                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--update-icons") ?? "icon-update-result.json", await LiveProbe.UpdateIconsAsync());
+                Shutdown(0);
+                return;
+            }
             var snapshotPath = ArgumentValue(e.Args, "--snapshot");
             var demo = e.Args.Contains("--demo") || snapshotPath is not null;
             var model = new MainViewModel();
@@ -55,8 +61,8 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--probe") ?? "startup-error.txt";
-            await File.WriteAllTextAsync(path, "FAIL: " + ex.Message);
+            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--probe") ?? ArgumentValue(e.Args, "--update-icons") ?? "startup-error.txt";
+            await File.WriteAllTextAsync(path, "FAIL: " + (e.Args.Contains("--self-test") ? ex.ToString() : ex.Message));
             Shutdown(1);
         }
     }

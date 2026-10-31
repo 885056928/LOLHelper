@@ -13,7 +13,8 @@
 | 开关 | 原生 CheckBox | 自动接受默认开启，始终可关闭；仅 ReadyCheck 的本人未响应状态允许发送接受。自动开始默认关闭，EndOfGame 返回房间、实际房间内至少10秒后复核账号/房主/开局条件；未就绪继续等待，发送前复核阶段及开关，关闭与断连取消倒计时，未知写入结果重连不重发，提示显示于既有状态栏 |
 | 自动点赞 | AutoHonorEnabled / LcuClient.CheckAndHonorAsync | 正常启动默认开启，演示关闭，可随时取消；结算优先组队好友，再随机真实队友，按票池及已点赞名单限制；名单未知有界等待，排除本人/机器人/对手；选择和整单提交完成后才允许自动返回房间，写入前复核身份/本局/阶段/开关；同局未知写入重连不重发，约30秒预算耗尽停止本局处理并提示手动确认，关闭开关解除等待 |
 | 图标 | Views/GameIcon + Assets/GameIconCatalog | 仅加载已下载的本地 PNG，按类别与 ID 映射，Tooltip 显示名称及效果说明；空槽和缺图保留占位及提示 |
-| 当前游戏版本 | GameVersionText / GameVersionDescription / LcuClient.GetGameVersionAsync | 窗口标题栏左侧显示真实客户端版本的主次版本号，完整版本以悬停说明展示；连接及刷新时读取，失败可刷新重试，断连/停止清空，取消及旧连接响应不得覆盖；演示明确标记，复用受控内容任务，不引入新轮询 |
+| 当前游戏版本 | GameVersionText / GameVersionDescription / LcuClient.GetGameVersionAsync | 窗口标题栏左侧显示真实客户端版本的主次版本号，完整版本以悬停说明展示；连接、刷新及原有监控的分钟检查时读取，失败可刷新重试，断连/停止清空，取消及旧连接响应不得覆盖；演示明确标记，复用受控内容任务，不引入新轮询 |
+| 版本资料库 | MainViewModel / LcuClient.UpdateIconDatabaseAsync / GameIconCatalog | 每分钟检查完整游戏版本，首次/变化/损坏时读取OP.GG和腾讯101；完整解码后原子提交成功版本及清单到用户目录，失败保留旧版并5分钟后或手动刷新重试；4个独立图片下载并发，任务取消后等待结束。底部显示进度并保留完整悬停，成功后图标和资料页即时刷新，历史ID保留，跨实例清单同样应用 |
 | 账号头像 | MainViewModel.ProfileIcon / LcuClient.GetProfileIconAsync | 依照当前账号 profileIconId 从已认证的本机客户端读取，独立于战绩英雄；更换头像/账号自动更新，断连清空旧图；缺失、失败和演示显示占位及提示，刷新可重试；受控任务取消或身份变更后旧响应不得覆盖当前头像 |
 | 等级经验 | PlayerProfile / MainViewModel.ProfileExperiencePercent | 本级已获得经验除以客户端升级阈值，只有百分比时直接显示百分比；零经验有效，缺失/非法计数不伪造为零；跟随个人资料更新，进度为只读绑定 |
 | 图标资料 | IconLibraryViewModel | 原生分类下拉与本地即时搜索，支持名称/部分 ID；每页 60 张，点击或方向键选择后显示完整说明，空结果清除旧说明，清除后搜索框恢复焦点 |

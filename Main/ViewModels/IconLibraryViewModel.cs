@@ -69,5 +69,11 @@ public sealed class IconLibraryViewModel : ObservableObject
         OnPropertyChanged(nameof(CanPrevious));
         OnPropertyChanged(nameof(CanNext));
     }
+
+    internal void ReloadCatalog()
+    {
+        _page = 0;
+        Refresh();
+    }
     #endregion
 }
