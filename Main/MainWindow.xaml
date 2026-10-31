@@ -14,7 +14,8 @@
     <Grid Grid.Row="0" Margin="76,0,18,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock Text="{Binding ConnectionStatus}" Foreground="{StaticResource SuccessBrush}" Margin="0,0,20,0" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="GameVersionLabel" Text="{Binding GameVersionText}" ToolTip="{Binding GameVersionDescription}" Foreground="{StaticResource MutedBrush}" Margin="0,0,12,0" AutomationProperties.Name="当前英雄联盟版本" />
+        <TextBlock Text="{Binding ConnectionStatus}" Foreground="{StaticResource SuccessBrush}" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Text="{Binding PhaseText}" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

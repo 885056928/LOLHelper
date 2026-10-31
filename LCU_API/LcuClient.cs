@@ -73,6 +73,16 @@ public sealed partial class LcuClient : IDisposable
     public async Task<PlayerProfile> GetCurrentProfileAsync(CancellationToken token = default)
         => LcuJson.ParseProfile((await ReadAsync("/lol-summoner/v1/current-summoner", "读取个人资料", token))!.Value);
 
+    /// <summary>读取当前客户端安装的游戏版本，保留构建号与分支信息供界面说明。</summary>
+    public async Task<string> GetGameVersionAsync(CancellationToken token = default)
+    {
+        var data = await ReadAsync("/lol-patch/v1/game-version", "读取游戏版本", token);
+        var version = data!.Value.ValueKind == JsonValueKind.String ? data.Value.GetString()?.Trim() : null;
+        if (string.IsNullOrWhiteSpace(version) || !Version.TryParse(version.Split('+')[0], out _))
+            throw new JsonException("客户端未返回有效的游戏版本。");
+        return version;
+    }
+
     /// <summary>从已认证的本机客户端读取召唤师头像；资源不存在时返回 null，其他 HTTP 错误保留失败原因。</summary>
     public async Task<byte[]?> GetProfileIconAsync(int profileIconId, CancellationToken token = default)
     {

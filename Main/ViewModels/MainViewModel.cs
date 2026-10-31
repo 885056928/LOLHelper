@@ -27,6 +27,8 @@ public sealed class MainViewModel : ObservableObject
     private string _rosterSignature = "";
     private string _phase = "None";
     private string _connectionStatus = "等待客户端";
+    private string _gameVersionText = "LOL —";
+    private string _gameVersionDescription = "连接客户端后读取游戏版本";
     private string _notice = "请打开英雄联盟客户端，程序会自动连接。";
     private string _profileName = "等待登录";
     private string _profileLevel = "—";
@@ -49,6 +51,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _personalDetailsStopped;
 
     public string ConnectionStatus { get => _connectionStatus; private set => Set(ref _connectionStatus, value); }
+    public string GameVersionText { get => _gameVersionText; private set => Set(ref _gameVersionText, value); }
+    public string GameVersionDescription { get => _gameVersionDescription; private set => Set(ref _gameVersionDescription, value); }
     public string Notice { get => _notice; private set => Set(ref _notice, value); }
     public string ProfileName { get => _profileName; private set => Set(ref _profileName, value); }
     public string ProfileLevel { get => _profileLevel; private set => Set(ref _profileLevel, value); }
@@ -190,6 +194,7 @@ public sealed class MainViewModel : ObservableObject
                     await StopContentAsync();
                     _api?.Dispose();
                     _api = null;
+                    ClearGameVersion();
                     SelectedPersonalMatch = null;
                     await StopPersonalDetailsAsync();
                     _profile = null;
@@ -217,6 +222,7 @@ public sealed class MainViewModel : ObservableObject
             await StopPersonalDetailsAsync();
             _api?.Dispose();
             _api = null;
+            ClearGameVersion();
             _profile = null;
             NotifyExperience();
             ProfileIcon = null;
@@ -384,6 +390,33 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    internal void ClearGameVersion()
+    {
+        GameVersionText = "LOL —";
+        GameVersionDescription = "连接客户端后读取游戏版本";
+    }
+
+    internal async Task LoadGameVersionAsync(LcuClient api, CancellationToken token)
+    {
+        try
+        {
+            var version = await api.GetGameVersionAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(_api, api)) return;
+            var parsed = Version.Parse(version.Split('+')[0]);
+            GameVersionText = $"LOL {parsed.Major}.{parsed.Minor}";
+            GameVersionDescription = "当前英雄联盟版本：" + version;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            // 版本读取失败不影响连接与自动操作，也不能保留之前客户端的版本号。
+            token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(_api, api)) return;
+            GameVersionText = "LOL 版本未知";
+            GameVersionDescription = FriendlyError(ex) + " 点击刷新数据重试。";
+        }
+    }
+
     private async Task LoadContentAsync(LcuClient api, PlayerRowViewModel[] rows, bool refreshPersonal, bool refreshProfileIcon, CancellationToken token)
     {
         IsLoading = true;
@@ -393,6 +426,7 @@ public sealed class MainViewModel : ObservableObject
             // 英雄名称由本地资料按 ID 映射，刷新不再额外请求客户端名称目录。
             if (refreshPersonal)
             {
+                await LoadGameVersionAsync(api, token);
                 try { Rank = await api.GetRankSummaryAsync(token); }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Rank = FriendlyError(ex); }
                 try
@@ -591,6 +625,8 @@ public sealed class MainViewModel : ObservableObject
         AutoAcceptEnabled = false;
         AutoHonorEnabled = false;
         ConnectionStatus = "演示数据";
+        GameVersionText = "LOL 演示";
+        GameVersionDescription = "演示模式不读取真实客户端版本";
         Notice = "演示模式：不连接客户端，也不接受对局。";
         ApplyProfile(new PlayerProfile(1, "demo-0", "峡谷观察员#演示", 128, 0)
             { XpSinceLastLevel = 1920, XpUntilNextLevel = 3000, PercentCompleteForNextLevel = 64 });
