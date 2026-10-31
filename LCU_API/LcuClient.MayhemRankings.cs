@@ -1,0 +1,89 @@
+using System.Text;
+using System.Text.Json;
+
+namespace LCU_API;
+
+public sealed partial class LcuClient
+{
+    public static string MayhemRankingDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LOLHelper", "Rankings");
+    private sealed record MayhemRankingCache(string CheckedForPatch, DateTimeOffset CheckedAt, AramMayhemRankings Rankings);
+
+    /// <summary>选人名单与本人选择来自同一份会话；模式必须由当前对局队列确认，不能靠窗口标题推断。</summary>
+    public async Task<MayhemSelectionSnapshot> GetMayhemSelectionAsync(PlayerProfile self, CancellationToken token = default)
+    {
+        var session = await ReadAsync("/lol-champ-select/v1/session", "读取英雄选择", token, allowMissing: true);
+        if (session is null) return new([], false);
+        var roster = LcuJson.ParseRoster(session.Value, "ChampSelect", self.Puuid, self.SummonerId);
+        JsonElement? game;
+        try
+        {
+            game = await ReadAsync("/lol-gameflow/v1/session", "读取当前队列", token, allowMissing: true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            // 排行辅助不能因暂时读不到模式而清空既有队友分析或重建客户端连接。
+            token.ThrowIfCancellationRequested();
+            System.Diagnostics.Debug.WriteLine("海克斯模式确认失败：" + ex.GetType().Name);
+            return new(roster, false);
+        }
+        var queue = game is null ? 0 : LcuJson.Number(LcuJson.Get(LcuJson.Get(game.Value, "gameData"), "queue"), "id");
+        var localCell = LcuJson.Get(session.Value, "localPlayerCellId");
+        var team = LcuJson.Get(session.Value, "myTeam");
+        // 匿名选人也有 cellId；不能使用可隐藏的玩家身份判断本人，更不能把缺失会话当成未选英雄。
+        var awaiting = queue == 2400 && localCell.ValueKind == JsonValueKind.Number && team.ValueKind == JsonValueKind.Array &&
+            team.EnumerateArray().Any(x => LcuJson.Number(x, "cellId") == localCell.GetInt32() &&
+                LcuJson.Get(x, "championId").ValueKind == JsonValueKind.Number && LcuJson.Number(x, "championId") == 0);
+        return new(roster, awaiting);
+    }
+
+    /// <summary>每个游戏版本至多每日联网检查一次；网络失败保留旧榜并明确标记，绝不把旧数据记成更新成功。</summary>
+    public async Task<MayhemRankingResult> GetMayhemRankingsAsync(string gameVersion, string directory, bool force = false, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var version = Version.Parse(gameVersion.Split('+')[0]);
+        var patch = $"{version.Major}.{version.Minor}";
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "aram-mayhem.json");
+        MayhemRankingCache? cached = null;
+        try
+        {
+            if (File.Exists(path))
+            {
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                cached = await JsonSerializer.DeserializeAsync<MayhemRankingCache>(file, cancellationToken: token);
+                if (cached?.Rankings is not { Champions.Count: > 0, Augments.Count: > 0 } || string.IsNullOrWhiteSpace(cached.Rankings.Patch)) cached = null;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            System.Diagnostics.Debug.WriteLine("海克斯排行榜缓存不可用：" + ex.GetType().Name);
+        }
+        if (!force && cached is not null && cached.CheckedForPatch == patch && cached.CheckedAt <= DateTimeOffset.UtcNow &&
+            DateTimeOffset.UtcNow - cached.CheckedAt < TimeSpan.FromDays(1))
+            return new(cached.Rankings, cached.CheckedAt, false, "使用今日已检查的排行榜");
+        try
+        {
+            var html = Encoding.UTF8.GetString(await ReadPublicIconAsync(AramMayhemRankings.SourceUrl, token));
+            var rankings = AramMayhemRankings.ParseHtml(html);
+            var record = new MayhemRankingCache(patch, DateTimeOffset.UtcNow, rankings);
+            var pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                await File.WriteAllTextAsync(pending, JsonSerializer.Serialize(record), token);
+                token.ThrowIfCancellationRequested();
+                File.Move(pending, path, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(pending)) File.Delete(pending);
+            }
+            return new(rankings, record.CheckedAt, false, "已从 OP.GG 更新排行榜");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            token.ThrowIfCancellationRequested();
+            if (cached is null) throw;
+            return new(cached.Rankings, cached.CheckedAt, true, "更新失败，显示上次缓存：" + ex.Message);
+        }
+    }
+}

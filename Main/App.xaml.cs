@@ -26,6 +26,12 @@ public partial class App : Application
                 Shutdown(0);
                 return;
             }
+            if (e.Args.Contains("--probe-mayhem"))
+            {
+                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--probe-mayhem") ?? "mayhem-rankings.json", await LiveProbe.MayhemRankingsAsync());
+                Shutdown(0);
+                return;
+            }
             if (e.Args.Contains("--update-icons"))
             {
                 await File.WriteAllTextAsync(ArgumentValue(e.Args, "--update-icons") ?? "icon-update-result.json", await LiveProbe.UpdateIconsAsync());
@@ -39,12 +45,25 @@ public partial class App : Application
             if (ArgumentValue(e.Args, "--category") is { } category) model.IconLibrary.Category = category;
             if (ArgumentValue(e.Args, "--search") is { } search) model.IconLibrary.SearchTerm = search;
             if (int.TryParse(ArgumentValue(e.Args, "--page"), out var page)) model.SelectedPage = page;
-            Window window = e.Args.Contains("--match-details") && model.PersonalMatches.Count > 0
+            Window window;
+            if (e.Args.Contains("--mayhem-rankings"))
+            {
+                // 排行预览仅执行只读探测，不启动主窗口或自动操作，供实际资料截图验证。
+                using var report = System.Text.Json.JsonDocument.Parse(await LiveProbe.MayhemRankingsAsync());
+                var result = report.RootElement;
+                var rankings = System.Text.Json.JsonSerializer.Deserialize<LCU_API.AramMayhemRankings>(result.GetProperty("Rankings"))!;
+                var rankingModel = new MayhemRankingsViewModel();
+                rankingModel.Apply(new(rankings, result.GetProperty("CheckedAt").GetDateTimeOffset(), result.GetProperty("IsStale").GetBoolean(),
+                    result.GetProperty("Message").GetString()!), result.GetProperty("GameVersion").GetString()!);
+                if (e.Args.Contains("--augments")) rankingModel.ShowAugmentsCommand.Execute(null);
+                window = new Views.MayhemRankingsWindow(rankingModel);
+            }
+            else window = e.Args.Contains("--match-details") && model.PersonalMatches.Count > 0
                 ? new Views.MatchDetailsWindow(model.CreateMatchDetails(model.PersonalMatches[0]))
                 : e.Args.Contains("--analysis") || e.Args.Contains("--analysis-full") ? new Views.AnalysisWindow(model) : new MainWindow(model, demo);
             if (int.TryParse(ArgumentValue(e.Args, "--width"), out var width)) window.Width = width;
             MainWindow = window;
-            if (window is Views.MatchDetailsWindow or Views.AnalysisWindow) window.Closed += (_, _) => Shutdown(0);
+            if (window is Views.MatchDetailsWindow or Views.AnalysisWindow or Views.MayhemRankingsWindow) window.Closed += (_, _) => Shutdown(0);
             window.Show();
             if (snapshotPath is not null)
             {
@@ -61,7 +80,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--probe") ?? ArgumentValue(e.Args, "--update-icons") ?? "startup-error.txt";
+            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--probe") ?? ArgumentValue(e.Args, "--probe-mayhem") ?? ArgumentValue(e.Args, "--update-icons") ?? "startup-error.txt";
             await File.WriteAllTextAsync(path, "FAIL: " + (e.Args.Contains("--self-test") ? ex.ToString() : ex.Message));
             Shutdown(1);
         }

@@ -373,6 +373,7 @@ internal static class ProfileIconTests
             if (request.Method != HttpMethod.Get || request.RequestUri.Scheme != "https" || request.RequestUri.Host != "127.0.0.1")
                 return Unexpected(request);
             if (path == "/lol-gameflow/v1/gameflow-phase") return JsonResponse("\"ChampSelect\"");
+            if (path == "/lol-gameflow/v1/session") return JsonResponse("{\"gameData\":{\"queue\":{\"id\":420}}}");
             if (path == "/lol-patch/v1/game-version") return new HttpResponseMessage(HttpStatusCode.NotFound);
             if (path == "/lol-summoner/v1/current-summoner")
                 return JsonResponse(JsonSerializer.Serialize(new

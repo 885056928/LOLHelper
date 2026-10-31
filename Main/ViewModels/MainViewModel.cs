@@ -9,8 +9,19 @@ using Main.Assets;
 
 namespace Main.ViewModels;
 
-public sealed class MainViewModel : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
+    public MainViewModel()
+    {
+        NavigateCommand = new RelayCommand(x => { if (int.TryParse(x?.ToString(), out var page)) SelectedPage = page; });
+        RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
+        SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
+        RetryPersonalDetailsCommand = new RelayCommand(_ => { if (SelectedPersonalMatch is not null) ReloadPersonalDetails(); });
+        PreviousPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(-1));
+        NextPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(1));
+        MayhemRankings.RetryRequested += RequestMayhemRankingRefresh;
+    }
+
     #region 属性
     private const int PersonalPageSize = 10;
     private static readonly TimeSpan VersionCheckInterval = TimeSpan.FromDays(1);
@@ -174,16 +185,6 @@ public sealed class MainViewModel : ObservableObject
     #endregion
 
     #region 方法
-    public MainViewModel()
-    {
-        NavigateCommand = new RelayCommand(x => { if (int.TryParse(x?.ToString(), out var page)) SelectedPage = page; });
-        RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
-        SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
-        RetryPersonalDetailsCommand = new RelayCommand(_ => { if (SelectedPersonalMatch is not null) ReloadPersonalDetails(); });
-        PreviousPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(-1));
-        NextPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(1));
-    }
-
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1500));
@@ -197,6 +198,8 @@ public sealed class MainViewModel : ObservableObject
                 {
                     _autoMatchmaking.CancelCountdown();
                     ApplyGamePhase("None");
+                    await StopMayhemRankingsAsync();
+                    MayhemRankings.Clear();
                     await StopContentAsync();
                     _api?.Dispose();
                     _api = null;
@@ -224,6 +227,7 @@ public sealed class MainViewModel : ObservableObject
         finally
         {
             ApplyGamePhase("None");
+            await StopMayhemRankingsAsync();
             await StopContentAsync();
             await StopPersonalDetailsAsync();
             _api?.Dispose();
@@ -243,6 +247,7 @@ public sealed class MainViewModel : ObservableObject
             var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
             if (connection is null) { ConnectionStatus = "等待客户端"; return; }
             _api = new LcuClient(connection, _acceptance, _autoMatchmaking, _autoHonor);
+            ClientProcessId = connection.ClientWindowProcessId;
             ApplyProfile(await _api.GetCurrentProfileAsync(token));
             PersonalMatches.Clear();
             NotifyPersonalSummary();
@@ -254,6 +259,9 @@ public sealed class MainViewModel : ObservableObject
         var currentProfile = await _api.GetCurrentProfileAsync(token);
         if (currentProfile.Puuid != _profile!.Puuid)
         {
+            ApplyMayhemSelection(false);
+            await StopMayhemRankingsAsync();
+            MayhemRankings.Clear();
             // 同一个客户端可能切换账号；等待旧读取结束后清除旧账号内容，避免混用身份与统计。
             await StopContentAsync();
             SelectedPersonalMatch = null;
@@ -267,6 +275,8 @@ public sealed class MainViewModel : ObservableObject
         var phaseChanged = phase != _phase;
         if (phaseChanged)
         {
+            ApplyMayhemSelection(false);
+            await StopMayhemRankingsAsync();
             await StopContentAsync();
             ApplyGamePhase(phase);
         }
@@ -301,7 +311,17 @@ public sealed class MainViewModel : ObservableObject
         {
             Notice = "自动开始未完成：" + FriendlyError(ex) + " 请在客户端查看；不会连续重复提交。";
         }
-        var roster = await _api.GetRosterAsync(phase, _profile!, token);
+        IReadOnlyList<RosterMember> roster;
+        if (phase == "ChampSelect")
+        {
+            var selection = await _api.GetMayhemSelectionAsync(_profile!, token);
+            roster = selection.Roster;
+            await ObserveMayhemRankingsAsync(_api, selection.IsAwaitingChampion, token);
+        }
+        else
+        {
+            roster = await _api.GetRosterAsync(phase, _profile!, token);
+        }
         var signature = phase is "ChampSelect" or "GameStart" or "InProgress" or "Reconnect"
             ? string.Join('|', roster.Select(x => $"{x.Team}:{x.Slot}:{x.SummonerId}:{x.Puuid}:{x.IsAnonymous}:{x.Name}")) : "";
         var changed = signature != _rosterSignature;
@@ -674,6 +694,7 @@ public sealed class MainViewModel : ObservableObject
     {
         if (_phase == phase) return false;
         _phase = phase;
+        if (phase != "ChampSelect") ApplyMayhemSelection(false);
         // 先清除上一阶段的名单，再通知窗口显示，避免短暂展示上一场或已过期的队伍。
         Allies.Clear();
         Enemies.Clear();

@@ -13,6 +13,8 @@ public partial class MainWindow : Window
     private bool _closeRequested;
     private readonly bool _demo;
     private Views.AnalysisWindow? _analysisWindow;
+    private Views.MayhemRankingsWindow? _mayhemRankingsWindow;
+    private bool _mayhemDismissed;
 
     public MainWindow(MainViewModel viewModel, bool demo = false)
     {
@@ -26,6 +28,7 @@ public partial class MainWindow : Window
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _viewModel.PropertyChanged += OnModelPropertyChanged;
+        _viewModel.ClientWindowObserved += OnClientWindowObserved;
         UpdateAnalysisWindow();
         if (!_demo) _monitor = _viewModel.RunAsync(_lifetime.Token);
     }
@@ -33,6 +36,39 @@ public partial class MainWindow : Window
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.IsAnalysisAvailable)) UpdateAnalysisWindow();
+        if (e.PropertyName == nameof(MainViewModel.IsMayhemRankingAvailable)) UpdateMayhemRankingsWindow();
+    }
+
+    private void OnClientWindowObserved(object? sender, EventArgs e) => UpdateMayhemRankingsWindow();
+
+    private void UpdateMayhemRankingsWindow()
+    {
+        if (_closeRequested) return;
+        if (!_viewModel.IsMayhemRankingAvailable)
+        {
+            _mayhemRankingsWindow?.Close();
+            _mayhemDismissed = false;
+            return;
+        }
+        if (_mayhemDismissed) return;
+        if (_mayhemRankingsWindow is null)
+        {
+            _mayhemRankingsWindow = new Views.MayhemRankingsWindow(_viewModel.MayhemRankings);
+            _mayhemRankingsWindow.Closed += OnMayhemRankingsClosed;
+        }
+        if (Views.ClientSidePlacement.Follow(_mayhemRankingsWindow, _viewModel.ClientProcessId))
+        {
+            if (!_mayhemRankingsWindow.IsVisible) _mayhemRankingsWindow.Show();
+        }
+        else _mayhemRankingsWindow.Hide();
+    }
+
+    private void OnMayhemRankingsClosed(object? sender, EventArgs e)
+    {
+        if (sender is Views.MayhemRankingsWindow window) window.Closed -= OnMayhemRankingsClosed;
+        _mayhemRankingsWindow = null;
+        // 用户主动关闭后，本次未选英雄期间不反复弹出；下一次进入该状态恢复自动展示。
+        _mayhemDismissed = _viewModel.IsMayhemRankingAvailable;
     }
 
     private void OnOpenAnalysis(object sender, RoutedEventArgs e) => UpdateAnalysisWindow(activate: true);
@@ -68,6 +104,8 @@ public partial class MainWindow : Window
         if (_closeRequested) return;
         _closeRequested = true;
         _viewModel.PropertyChanged -= OnModelPropertyChanged;
+        _viewModel.ClientWindowObserved -= OnClientWindowObserved;
+        _mayhemRankingsWindow?.Close();
         _analysisWindow?.Close();
         try
         {

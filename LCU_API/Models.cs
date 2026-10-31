@@ -34,6 +34,8 @@ public sealed record MatchDetails(long GameId, IReadOnlyList<MatchPlayer> Player
 public sealed class LcuConnection(int processId, int port, string token)
 {
     public int ProcessId { get; } = processId;
+    // lockfile 的服务进程可能没有窗口；窗口锚点需要保留对应的 LeagueClientUx 进程。
+    public int ClientWindowProcessId { get; init; } = processId;
     public int Port { get; } = port;
     internal string Token { get; } = token;
     public override string ToString() => $"LCU 本机连接 :{Port}";

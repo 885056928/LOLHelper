@@ -5,6 +5,30 @@ namespace Main.Diagnostics;
 
 internal static class LiveProbe
 {
+    /// <summary>只读验证海克斯模式与排行榜，不启动自动接受、点赞或开始匹配。</summary>
+    public static async Task<string> MayhemRankingsAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var connection = await LcuConnectionDiscovery.DiscoverAsync(timeout.Token);
+        if (connection is null) throw new InvalidOperationException("请先打开已登录的英雄联盟客户端。");
+        using var api = new LcuClient(connection);
+        var version = await api.GetGameVersionAsync(timeout.Token);
+        var phase = await api.GetPhaseAsync(timeout.Token);
+        var awaiting = false;
+        if (phase == "ChampSelect")
+        {
+            var profile = await api.GetCurrentProfileAsync(timeout.Token);
+            awaiting = (await api.GetMayhemSelectionAsync(profile, timeout.Token)).IsAwaitingChampion;
+        }
+        var result = await api.GetMayhemRankingsAsync(version, LcuClient.MayhemRankingDirectory, token: timeout.Token);
+        // 隐藏窗口只验证从UX进程到实际窗口的定位，不弹出界面、不更改客户端位置。
+        var placement = new Views.MayhemRankingsWindow(new ViewModels.MayhemRankingsViewModel());
+        var clientWindowLocated = Views.ClientSidePlacement.Follow(placement, connection.ClientWindowProcessId);
+        placement.Close();
+        return JsonSerializer.Serialize(new { Status = "Passed", ReadOnly = true, Phase = phase, AwaitingChampion = awaiting,
+            ClientWindowLocated = clientWindowLocated, GameVersion = version, result.IsStale, result.CheckedAt, result.Message, result.Rankings }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
     /// <summary>仅执行资料库版本检查与资源更新，不启动主窗口监控或发送游戏操作。</summary>
     public static async Task<string> UpdateIconsAsync()
     {

@@ -8,6 +8,11 @@ public partial class WindowTitleBar : UserControl
 {
     public WindowTitleBar() => InitializeComponent();
 
+    public static readonly DependencyProperty TitleMarginProperty = DependencyProperty.Register(nameof(TitleMargin), typeof(Thickness),
+        typeof(WindowTitleBar), new PropertyMetadata(new Thickness(180, 0, 180, 0)));
+    // 窄型排行榜使用较小左侧留白；其他窗口保持原有标题位置。
+    public Thickness TitleMargin { get => (Thickness)GetValue(TitleMarginProperty); set => SetValue(TitleMarginProperty, value); }
+
     private void OnPin(object sender, RoutedEventArgs e)
     {
         if (Window.GetWindow(this) is { } window) window.Topmost = !window.Topmost;

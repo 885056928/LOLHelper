@@ -32,7 +32,8 @@ public static class LcuConnectionDiscovery
                     using var reader = new StreamReader(stream);
                     var connection = ParseLockfile(await reader.ReadToEndAsync(cancellationToken));
                     // lockfile 可能在客户端退出后残留，只接受当前仍在运行的相关进程。
-                    if (connection is not null && IsClientProcess(connection.ProcessId)) return connection;
+                    if (connection is not null && IsClientProcess(connection.ProcessId))
+                        return new LcuConnection(connection.ProcessId, connection.Port, connection.Token) { ClientWindowProcessId = process.Id };
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
                 {

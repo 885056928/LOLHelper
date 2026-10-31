@@ -4,6 +4,7 @@
 
 | 能力 | 统一实现 | 行为与验证 |
 | --- | --- | --- |
+| 海克斯选人排行 | LcuClient.GetMayhemSelectionAsync/GetMayhemRankingsAsync / MayhemRankingsViewModel / MayhemRankingsWindow / ClientSidePlacement | 仅2400、ChampSelect、本人cellId对应championId为0时展示；英雄已分配/选定、退出或断连关闭。共享原阶段监控，无新定时器，独立受控读取不阻塞战绩或自动操作；取消等待完成再释放连接。每日缓存、游戏补丁变化重新检查、手动重试，版本差异与失败旧榜明确说明。客户端左侧定位、最小化隐藏恢复重现、左缘空间不足贴工作区，用户本轮关闭不重弹。列表每页10项，类别切换/搜索重置页码，边界禁用，清除回焦点；真实HTTP/缓存/任务/窗口与窄窗自检，混合DPI多屏仍需实际验证 |
 | 导航 | MainViewModel.NavigateCommand | 个人概览、战绩、图标资料保持主窗口页面；“对局分析”在选人、加载及游戏中打开或激活独立窗口 |
 | 窗口外观 | Theme.xaml / WindowTitleBar / WindowChrome | 全部窗口复用炭灰绿色主题与圆角标题栏；置顶、最小化、最大化/还原、关闭有中文工具提示与自动化名称，关闭经过宿主既有清理；图标导航保留 Tab 与按钮键盘语义 |
 | 选人分析窗口 | IsAnalysisAvailable / ShowAnalysisEnemies / MainWindow / AnalysisWindow | 选人自动打开并只显示五位队友；GameStart/InProgress/Reconnect 保留同一窗口并显示双方，结算/大厅/断连关闭，主窗口退出一并关闭。选人窗口默认540高，双队默认940高，只在单双队布局变化时调节；正常游戏阶段不覆盖用户调整。手动关闭后在上述阶段可重开，共享既有监控，不另发轮询 |
