@@ -13,8 +13,7 @@ public sealed class MainViewModel : ObservableObject
 {
     #region 属性
     private const int PersonalPageSize = 10;
-    private static readonly TimeSpan VersionCheckInterval = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan DatabaseRetryInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan VersionCheckInterval = TimeSpan.FromDays(1);
     private int _personalPage;
     private bool _updatingPersonalPage;
     private LcuClient? _api;
@@ -34,7 +33,6 @@ public sealed class MainViewModel : ObservableObject
     private string? _gameVersion;
     private string _iconDatabaseStatus = "资料库：等待版本检测";
     private DateTimeOffset _nextVersionCheck;
-    private DateTimeOffset _nextDatabaseRetry;
     private bool _contentChecksVersion;
     private string _notice = "请打开英雄联盟客户端，程序会自动连接。";
     private string _profileName = "等待登录";
@@ -307,7 +305,7 @@ public sealed class MainViewModel : ObservableObject
         var signature = phase is "ChampSelect" or "GameStart" or "InProgress" or "Reconnect"
             ? string.Join('|', roster.Select(x => $"{x.Team}:{x.Slot}:{x.SummonerId}:{x.Puuid}:{x.IsAnonymous}:{x.Name}")) : "";
         var changed = signature != _rosterSignature;
-        // 使用既有监控检查版本；资料下载进行中不因分钟到期而取消自身。
+        // 使用既有监控每日检查版本；资料下载进行中不因检查间隔到期而取消自身。
         var checkVersion = _contentTask.IsCompleted && DateTimeOffset.UtcNow >= _nextVersionCheck;
         if (changed || _refreshRequested || profileIconChanged || checkVersion)
         {
@@ -420,7 +418,6 @@ public sealed class MainViewModel : ObservableObject
             var parsed = Version.Parse(version.Split('+')[0]);
             GameVersionText = $"LOL {parsed.Major}.{parsed.Minor}";
             GameVersionDescription = "当前英雄联盟版本：" + version;
-            if (_gameVersion != version) _nextDatabaseRetry = default;
             _gameVersion = version;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
@@ -484,7 +481,7 @@ public sealed class MainViewModel : ObservableObject
                 }
             }
             LastUpdated = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("HH:mm:ss");
-            if (checkVersion && !_demo && _gameVersion is not null && (refreshPersonal || DateTimeOffset.UtcNow >= _nextDatabaseRetry))
+            if (checkVersion && !_demo && _gameVersion is not null)
                 await UpdateIconDatabaseAsync(api, _gameVersion, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -515,14 +512,12 @@ public sealed class MainViewModel : ObservableObject
             if (!ReferenceEquals(_api, api)) return;
             ApplyIconDatabase(result, IconDatabase.DefaultDirectory);
             IconDatabaseStatus = result.Changed ? "资料库：已更新 " + GameVersionText : "资料库：当前版本已同步";
-            _nextDatabaseRetry = default;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
         {
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(_api, api)) return;
-            _nextDatabaseRetry = DateTimeOffset.UtcNow.Add(DatabaseRetryInterval);
-            IconDatabaseStatus = "资料库更新失败：" + FriendlyError(ex) + " 保留旧资料，5分钟后或刷新数据重试。";
+            IconDatabaseStatus = "资料库更新失败：" + FriendlyError(ex) + " 保留旧资料，等待下次每日检查或刷新数据重试。";
         }
         finally
         {
