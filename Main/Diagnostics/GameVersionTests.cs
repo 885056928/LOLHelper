@@ -23,8 +23,10 @@ internal static class GameVersionTests
         var window = new MainWindow(model, demo: true) { Width = 1000 };
         window.Show();
         await window.Dispatcher.InvokeAsync(() => window.UpdateLayout(), DispatcherPriority.ApplicationIdle);
-        var label = (TextBlock)window.FindName("GameVersionLabel");
+        var titleBar = (Views.WindowTitleBar)window.Template.FindName("WindowTitleBar", window);
+        var label = (TextBlock)titleBar.FindName("GameVersionLabel");
         SelfTests.Equal(label.Text, "LOL 16.21", "版本号绑定到实际界面");
+        SelfTests.Equal(label.TransformToAncestor(window).Transform(new System.Windows.Point()).Y < 50, true, "版本位于左上角标题栏");
         SelfTests.Equal(label.ActualWidth + label.Margin.Left + label.Margin.Right + 0.5 >= label.DesiredSize.Width, true, "最小窗口中版本标签完整可见");
         // 不关闭测试宿主窗口，避免窗口关闭回调终止后续 WPF 自检。
         window.Hide();
