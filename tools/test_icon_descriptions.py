@@ -11,6 +11,15 @@ from download_assets import plain_text, describe
 
 
 class IconDescriptionsTests(unittest.TestCase):
+    def test_current_catalog_retains_historical_match_icons_without_overwriting_current(self):
+        def entry(category, identifier, name):
+            return {"category": category, "id": identifier, "variant": "default", "name": name}
+        old = [entry("items", "3040", "炽天使之拥"), entry("runes", "8138", "眼球收集器"),
+               entry("items", "1001", "旧鞋子"), entry("champions", "1", "旧英雄")]
+        result = assets.retain_history_icons([entry("items", "1001", "当前鞋子")], old)
+        self.assertEqual({(x["category"], x["id"]) for x in result}, {("items", "3040"), ("runes", "8138"), ("items", "1001")})
+        self.assertEqual(next(x for x in result if x["id"] == "1001")["name"], "当前鞋子")
+
     def test_full_champion_name_uses_tencent_title_order(self):
         self.assertEqual(assets.hero_name({"name": "黑暗之女", "title": "安妮"}), "黑暗之女·安妮")
         self.assertEqual(assets.hero_name({"title": "安妮"}), "安妮")

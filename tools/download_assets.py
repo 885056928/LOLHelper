@@ -1,4 +1,4 @@
-"""从 101 站点实际使用的公开目录下载图标；不执行远程 JS，不枚举猜测 ID。"""
+"""从已确认的公开目录及 OP.GG 补充资源下载图标；不执行远程 JS，不枚举猜测 ID。"""
 import argparse
 import concurrent.futures
 import hashlib
@@ -17,7 +17,7 @@ ASSETS = ROOT / "Main" / "Assets" / "Icons"
 REPORTS = ROOT / "reports"
 BASE = "https://game.gtimg.cn/images/lol/act/img/"
 DATA_DRAGON = "https://ddragon.leagueoflegends.com/"
-ALLOWED_HOSTS = {"game.gtimg.cn", "down.qq.com", "ddragon.leagueoflegends.com"}
+ALLOWED_HOSTS = {"game.gtimg.cn", "down.qq.com", "ddragon.leagueoflegends.com", "opgg-static.akamaized.net"}
 SOURCES = {
     "champions": BASE + "js/heroList/hero_list.js",
     "items": BASE + "js/items/items.js",
@@ -222,6 +222,18 @@ def collect_heroes(catalog=None):
     return sorted(entries, key=lambda x: (x["category"], x["id"])), errors
 
 
+def retain_history_icons(entries, previous):
+    """旧战绩可能引用已从当前商店/符文目录移除的 ID，只补回缺失项，不覆盖当前资料。"""
+    index = {(entry["category"], entry["id"], entry["variant"]): entry for entry in entries}
+    for entry in previous:
+        if entry["category"] not in {"items", "runes"}:
+            continue
+        key = (entry["category"], entry["id"], entry["variant"])
+        if key not in index:
+            index[key] = entry
+    return sorted(index.values(), key=lambda x: (x["category"], x["id"], x["variant"]))
+
+
 def collect():
     entries = {}
     source_data = {}
@@ -307,7 +319,9 @@ def collect():
                     add("classic-champions", hero["heroId"], hero.get("name"), url, variant, data=detail, description_source=detail_url)
             except Exception as error:
                 errors.append({"category": "classic-champions", "id": hero["heroId"], "error": str(error)})
-    return sorted(entries.values(), key=lambda x: (x["category"], x["id"], x["variant"])), errors
+    manifest = ASSETS / "manifest.json"
+    previous = json.loads(manifest.read_text(encoding="utf-8-sig"))["entries"] if manifest.exists() else []
+    return retain_history_icons(entries.values(), previous), errors
 
 
 def download(entry):

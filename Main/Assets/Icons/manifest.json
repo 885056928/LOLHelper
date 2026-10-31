@@ -24028,6 +24028,21 @@
     },
     {
       "category": "items",
+      "id": "220013",
+      "variant": "default",
+      "name": "魄罗佳肴",
+      "file": "items/220013.png",
+      "sourceUrl": "https://opgg-static.akamaized.net/meta/images/lol/16.21.1/item/220013.png",
+      "description": "价格：0 金币\n\n主动 - 消耗：用一勺美味来招待附近的一只魄罗，来让它体型长大。\n这道裹满糖晶、令人惊叹的甜点，包含了所有必备精华营养素，绝对能让你的魄罗无死角地保持容光焕发。最好在聚光灯下享用。副作用可能包括自发跳舞，无法抗拒的舞台表演，以及对舞池的狂热！\n\n资料版本：客户端16.21静态资料，动态数值以游戏内为准。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/items.json",
+      "referencePage": "https://op.gg/zh-cn/lol/champions/ahri/items/mid",
+      "status": "Passed",
+      "width": 256,
+      "height": 256,
+      "sha256": "fe2dde695a165938deb1434a24a7b6d5aef23cc3d4a45470f5de764c8a8ff0e2"
+    },
+    {
+      "category": "items",
       "id": "221038",
       "name": "暴风之剑",
       "variant": "default",
@@ -26058,6 +26073,21 @@
     },
     {
       "category": "items",
+      "id": "2530",
+      "variant": "default",
+      "name": "歌之权冠",
+      "file": "items/2530.png",
+      "sourceUrl": "https://opgg-static.akamaized.net/meta/images/lol/16.21.1/item/2530.png",
+      "description": "价格：2250 金币\n\n200生命值\n8%治疗和护盾强度\n1000法力\n100%基础法力回复\n和谐\n获得0%治疗和护盾强度。\n和音\n当你或你在前3秒提供过治疗或护盾的任一友军处在与英雄的战斗状态时，每秒治疗附近生命值最低的那个友军。\n\n资料版本：客户端16.21静态资料，动态数值以游戏内为准。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/items.json",
+      "referencePage": "https://op.gg/zh-cn/lol/champions/ahri/items/mid",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "1f3dfb5bfa4bbb3d95a2102b3d7f656ab9375e1c3d5a8dc7247822e0a7b1a424"
+    },
+    {
+      "category": "items",
       "id": "3003",
       "name": "大天使之杖",
       "variant": "default",
@@ -26268,6 +26298,21 @@
     },
     {
       "category": "items",
+      "id": "3040",
+      "variant": "default",
+      "name": "炽天使之拥",
+      "file": "items/3040.png",
+      "sourceUrl": "https://opgg-static.akamaized.net/meta/images/lol/16.21.1/item/3040.png",
+      "description": "价格：2900 金币\n\n70法术强度\n1000法力\n25技能急速\n敬畏\n获得0法术强度。\n救主灵刃 (0秒)\n在受到将使你的生命值跌到30%以下的伤害时，提供持续3秒的0护盾值。\n\n资料版本：客户端16.21静态资料，动态数值以游戏内为准。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/items.json",
+      "referencePage": "https://op.gg/zh-cn/lol/champions/ahri/items/mid",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "6bec528d6497e0dd36c3e627076798ad8e045540d12cb2caf088a5c79884f2a8"
+    },
+    {
+      "category": "items",
       "id": "3041",
       "name": "梅贾的窃魂卷",
       "variant": "default",
@@ -26279,6 +26324,21 @@
       "sha256": "3b091824b388674d831f85210c683738ebcb9ccd9520df1b7d57ef0730c8ca1e",
       "description": "价格：1500 金币\n\n20法术强度\n100生命值\n荣耀\n参与击杀后提供荣耀层数，至多至25层。阵亡时损失10层荣耀。\n每层荣耀提供5法术强度，并在10层或以上荣耀时提供10%移动速度。",
       "descriptionSourceUrl": "https://game.gtimg.cn/images/lol/act/img/js/items/items.js"
+    },
+    {
+      "category": "items",
+      "id": "3042",
+      "variant": "default",
+      "name": "魔切",
+      "file": "items/3042.png",
+      "sourceUrl": "https://opgg-static.akamaized.net/meta/images/lol/16.21.1/item/3042.png",
+      "description": "价格：2900 金币\n\n35攻击力\n1000法力\n15技能急速\n敬畏\n获得2%最大法力值的额外攻击力。\n冲击\n攻击会对英雄造成1.2%最大法力值的额外物理伤害攻击特效。\n伤害型技能会对英雄造成3% - 4%最大法力值的额外物理伤害。\n\n资料版本：客户端16.21静态资料，动态数值以游戏内为准。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/items.json",
+      "referencePage": "https://op.gg/zh-cn/lol/champions/ahri/items/mid",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "dc0782377971ed7346f7c8d1422dac1eb4de5eb9ced567e454011734b13971b9"
     },
     {
       "category": "items",
@@ -26923,6 +26983,21 @@
       "sha256": "8c354ece7895785fe540ba0d2042294b0ed6acd3a36aef6efebf9aabca6057b5",
       "description": "价格：2400 金币\n\n550生命值\n500法力\n15技能急速\n敬畏\n获得0生命值。\n法力流 (8秒，最大4层)\n普攻和技能在命中时会提供3最大法力值(对英雄时翻倍)。\n在360最大法力值时转变为末日寒冬。",
       "descriptionSourceUrl": "https://game.gtimg.cn/images/lol/act/img/js/items/items.js"
+    },
+    {
+      "category": "items",
+      "id": "3121",
+      "variant": "default",
+      "name": "末日寒冬",
+      "file": "items/3121.png",
+      "sourceUrl": "https://opgg-static.akamaized.net/meta/images/lol/16.21.1/item/3121.png",
+      "description": "价格：2400 金币\n\n550生命值\n1000法力\n15技能急速\n敬畏\n获得0生命值。\n永续 (0秒)\n定身或减速 (仅限近战)一名敌方英雄时会提供一个持续3秒的护盾 。\n如果附近有1名以上的敌人，则护盾值会提升80%。\n\n资料版本：客户端16.21静态资料，动态数值以游戏内为准。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/items.json",
+      "referencePage": "https://op.gg/zh-cn/lol/champions/ahri/items/mid",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "396fb30cd84ca93a3bc4e2400557da043c0bf4af67d783a32bd66d1d55ab7cfc"
     },
     {
       "category": "items",
@@ -34654,6 +34729,34 @@
     },
     {
       "category": "runes",
+      "id": "8120",
+      "variant": "default",
+      "name": "幽灵魄罗",
+      "file": "runes/8120.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Domination/GhostPoro/GhostPoro.png",
+      "description": "在你的守卫消散后，它们会留下一个可以提供90秒视野的幽灵魄罗。附近的敌方英雄会将幽灵魄罗吓跑。\n每生成一个幽灵魄罗和在你的幽灵魄罗发现一名敌方英雄时，提供一个自动适应的加成，1.2攻击力或2法术强度，最多至10层。\n在提供10层后，额外提供10适应之力。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "5dfe491ee55ed12ded304ee0c7c62af4ac9869c96fefe1193f17c6259aa3ce45"
+    },
+    {
+      "category": "runes",
+      "id": "8124",
+      "variant": "default",
+      "name": "掠食者",
+      "file": "runes/8124.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Domination/Predator/Predator.png",
+      "description": "为你的鞋子附魔上主动效果“掠食者。”\n获得移动速度提升，在追击敌方英雄时，会在1秒里持续增加至最大值25-50%。在达到最大值后，对英雄的伤害型攻击或技能会终止这个效果，并造成20~180(+0.25额外攻击力)(+0.15法术强度)的额外自适应伤害。\n冷却时间：120~60秒。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 256,
+      "height": 256,
+      "sha256": "1d9c877f74d7465163bc84ef2fd12c88bc320e3e84b07bb1bd3cfc8f8f6a9b3b"
+    },
+    {
+      "category": "runes",
       "id": "8126",
       "name": "恶意中伤",
       "variant": "default",
@@ -34682,6 +34785,20 @@
     },
     {
       "category": "runes",
+      "id": "8134",
+      "variant": "default",
+      "name": "灵性猎手",
+      "file": "runes/8134.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Domination/IngeniousHunter/IngeniousHunter.png",
+      "description": "提供装备急速(包含饰品效果)，数额相当于20+6x赏金猎人层数。\n你首次参与击杀每位独特的敌方英雄时，都会赚取一层赏金猎人效果。\n装备急速会影响拥有冷却时间的所有装备。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "053020402c4f348802d383b611f07548cc09a6a4f5bb5a52b7b5e0c387b6a508"
+    },
+    {
+      "category": "runes",
       "id": "8135",
       "name": "寻宝猎人",
       "variant": "default",
@@ -34696,6 +34813,20 @@
     },
     {
       "category": "runes",
+      "id": "8136",
+      "variant": "default",
+      "name": "僵尸守卫",
+      "file": "runes/8136.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Domination/ZombieWard/ZombieWard.png",
+      "description": "参与击杀敌方守卫时，会使友方的僵尸守卫从敌方守卫的尸体上爬出。僵尸守卫是可被看见的，持续120秒并且不会算入你的守卫限制。\n每生成一个僵尸守卫，提供一个自动适应的加成，1.2攻击力或2法术强度，最多至10层。生成10个僵尸守卫后，额外提供10适应之力。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "e9b8eb6c16fba805251d3d0b585a42c657d394ee442ed2c74164b0e7f9e1d972"
+    },
+    {
+      "category": "runes",
       "id": "8137",
       "name": "第六感",
       "variant": "default",
@@ -34707,6 +34838,20 @@
       "sha256": "8e23dbbd2f8898dd924ee7df0ec55a4df50f151caf4e59268e0acbc65da671cb",
       "description": "符文系：主宰\n\n类型：追踪\n\n自动感知一个附近未被追踪且未被看见的守卫，并将其报给全队。\n11级：还会使这个守卫显形10秒。\n这个效果有250秒冷却时间。",
       "descriptionSourceUrl": "https://game.gtimg.cn/images/lol/act/img/js/runeList/rune_list2.js"
+    },
+    {
+      "category": "runes",
+      "id": "8138",
+      "variant": "default",
+      "name": "眼球收集器",
+      "file": "runes/8138.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Domination/EyeballCollection/EyeballCollection.png",
+      "description": "在参与击杀英雄时收集眼球。每个已收集的眼球都会提供一个自动适应的加成，1.2攻击力或2法术强度。\n你的收集会在10个眼球时被视为已完成，额外提供一个自动适应的加成，6攻击力或10法术强度。\n每次参与击杀英雄提供1个眼球。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "7717afedd3687ab9b0292687b469a876a964f3a63bdae9adc2fd956e490f32e9"
     },
     {
       "category": "runes",
@@ -35060,6 +35205,20 @@
     },
     {
       "category": "runes",
+      "id": "8339",
+      "variant": "default",
+      "name": "星界躯体",
+      "file": "runes/8339.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Inspiration/CelestialBody/CelestialBody.png",
+      "description": "永久+100生命值\n-10%对英雄和野怪的伤害，直至10分钟为止\n“最伟大的传说活在群星之中。”\n—— 梦想家 戴福娜\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "78ecf336b88178a6d730de1964c7c2d56935a9cb43a19808384bd473fc1d2639"
+    },
+    {
+      "category": "runes",
       "id": "8345",
       "name": "饼干配送",
       "variant": "default",
@@ -35113,6 +35272,20 @@
       "sha256": "43bbe103274a78d23e0d229afecceb9233ecb8acbb200bdc58bb357a4c0c831d",
       "description": "符文系：启迪\n\n类型：未来\n\n在享用一瓶药水时，会即时提供其40%的生命回复额度。",
       "descriptionSourceUrl": "https://game.gtimg.cn/images/lol/act/img/js/runeList/rune_list2.js"
+    },
+    {
+      "category": "runes",
+      "id": "8359",
+      "variant": "default",
+      "name": "行窃预兆",
+      "file": "runes/8359.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Inspiration/Kleptomancy/Kleptomancy.png",
+      "description": "在使用一个技能后，你的下2次攻击都可以提供5金币……或者更棒的东西。\n只有对英雄发起的攻击才会为你提供奖励。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 256,
+      "height": 256,
+      "sha256": "9d9ad0f33a579488f902b47810095134ee8e7e88f309969ca8a4b8864f609994"
     },
     {
       "category": "runes",
@@ -35197,6 +35370,34 @@
       "sha256": "22c014a0614ce02e60788b7093384a0685506a54bd44dcfd828fdc333923c262",
       "description": "符文系：坚决\n\n类型：抵抗\n\n在12分钟时获得+9护甲和+9魔抗，并使你的护甲和魔抗提升5%。",
       "descriptionSourceUrl": "https://game.gtimg.cn/images/lol/act/img/js/runeList/rune_list2.js"
+    },
+    {
+      "category": "runes",
+      "id": "8430",
+      "variant": "default",
+      "name": "钢铁皮肤",
+      "file": "runes/8430.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Resolve/IronSkin/IronSkin.png",
+      "description": "获得+5护甲。\n来自消耗品的治疗效果、至少20生命值的治疗效果和护盾效果，都会使你的护甲会提升5%，持续3秒。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "81202f2212848ca98d068d94b8f832f892890d83b658693b045ec1236a5f1a6c"
+    },
+    {
+      "category": "runes",
+      "id": "8435",
+      "variant": "default",
+      "name": "镜之壳",
+      "file": "runes/8435.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Resolve/MirrorShell/MirrorShell.png",
+      "description": "获得+6魔法抗性。\n来自消耗品的治疗效果、至少20生命值的治疗效果和护盾效果，都会使你的魔法抗性会提升5%，持续3秒。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 64,
+      "height": 64,
+      "sha256": "0c32842997a1efd0d094125f1e2722e4d20d41c62448ad506c2bd2c2831e1ff2"
     },
     {
       "category": "runes",
@@ -35309,6 +35510,20 @@
       "sha256": "117160d8257ec31e7f0d0dc7b29d7fed3eb1dfa0005847ebb164ebc9ce49545c",
       "description": "符文系：坚决\n\n类型：基石\n\n守护距离你350码内的友军，以及被你选为技能目标的友军2.5秒。当守护持续时，如果你或该友军在守护持续期间承受的伤害超过一定数额，那么你们两个都会获得一层持续1.5秒的护盾。\n冷却时间：75 ~40秒\n护盾值：40~150+你20%法术强度+你6%额外生命值。\n触发阈值：50~165折后伤害。",
       "descriptionSourceUrl": "https://game.gtimg.cn/images/lol/act/img/js/runeList/rune_list2.js"
+    },
+    {
+      "category": "runes",
+      "id": "8472",
+      "variant": "default",
+      "name": "蛹化",
+      "file": "runes/8472.png",
+      "sourceUrl": "https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/Resolve/Chrysalis/Chrysalis.png",
+      "description": "开始游戏时带有40额外生命值。当你获得4次参与击杀后，将该生命值转化为一个自动适应的加成，6攻击力或10法术强度。\n\n历史符文资料，仅用于还原旧战绩，不代表当前版本可选择。",
+      "descriptionSourceUrl": "lcu:/lol-game-data/assets/v1/perks.json",
+      "status": "Passed",
+      "width": 128,
+      "height": 128,
+      "sha256": "1dae4ae16b309a24c9fbde8803346c3742144c4da65584120b18e4819f3b67da"
     },
     {
       "category": "runes",

@@ -210,6 +210,20 @@ internal static class SelfTests
         Equal(Assets.GameIconCatalog.Entries.Count(x => x.Category == "champions"), 173, "完整收录 16.19 英雄目录");
         Equal(Assets.GameIconCatalog.Entries.Where(x => x.Category == "champions").All(x => x.Description.Contains("英雄故事") && x.Description.Contains("基础魔抗") && x.Description.Contains("资料版本：16.19")), true, "每位英雄保留故事、属性与资料版本");
         Equal(Assets.GameIconCatalog.Find("items", 3089)?.Name, "灭世者的死亡之帽", "按真实装备 ID 读取本地图标");
+        foreach (var (category, id) in new[] { ("items", 2530), ("items", 3040), ("items", 3042), ("items", 3121), ("items", 220013),
+            ("runes", 8339), ("runes", 8435), ("runes", 8359), ("runes", 8120), ("runes", 8134),
+            ("runes", 8430), ("runes", 8138), ("runes", 8124), ("runes", 8136), ("runes", 8472) })
+        {
+            var restored = Assets.GameIconCatalog.Find(category, id) ?? throw new InvalidOperationException($"战绩图标仍缺失：{category}/{id}");
+            var restoredView = new Views.GameIcon { Category = category, IconId = id };
+            Equal(restoredView.IconPath, restored.ImagePath, "补充图标按真实类别和ID映射");
+            Equal(restoredView.Fallback, "—", "已恢复的战绩图标不再显示问号");
+            var decoded = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(restored.ImagePath));
+            Equal(decoded.PixelWidth > 0 && decoded.PixelHeight > 0, true, "补充图片可由WPF原生解码");
+            Equal(string.IsNullOrWhiteSpace(restored.Description), false, "补充图标同时保留说明");
+        }
+        Equal(Assets.GameIconCatalog.Find("items", 3040)?.Name, "炽天使之拥", "升级装备保留真实名称而非基础装备");
+        Equal(Assets.GameIconCatalog.Find("runes", 8138)?.Name, "眼球收集器", "历史符文按原始ID恢复");
         Equal(Assets.GameIconCatalog.Find("items", 3089)!.Explanation.Contains("法术强度"), true, "装备图标说明包含实际属性");
         Equal(Assets.GameIconCatalog.Find("summoner-spells", 4)!.Explanation.Contains("冷却"), true, "技能图标说明包含冷却");
         Equal(Assets.GameIconCatalog.Find("masteries", 511)!.Explanation.Contains("强化召唤师技能"), true, "经典天赋保留效果说明");
