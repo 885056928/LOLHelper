@@ -224,6 +224,20 @@ internal static class SelfTests
         }
         Equal(Assets.GameIconCatalog.Find("items", 3040)?.Name, "炽天使之拥", "升级装备保留真实名称而非基础装备");
         Equal(Assets.GameIconCatalog.Find("runes", 8138)?.Name, "眼球收集器", "历史符文按原始ID恢复");
+        foreach (var id in new[] { 3004, 3018, 3049, 3052, 3055, 3075, 3078, 3081, 3086, 3088,
+            3116, 3121, 3123, 3129, 3131, 3132, 3134, 3170, 3171, 3176 })
+        {
+            var augment = Assets.GameIconCatalog.Find("augments", id) ?? throw new InvalidOperationException($"大乱斗强化图标仍缺失：{id}");
+            var view = new Views.GameIcon { Category = "augments", IconId = id };
+            Equal(view.IconPath, augment.ImagePath, "大乱斗强化按原始类别和ID加载");
+            Equal(view.Fallback, "—", "新增强化不再显示问号");
+            var bitmap = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri(augment.ImagePath));
+            Equal(bitmap.PixelWidth > 0, true, "腾讯强化图片可由WPF原生解码");
+            Equal(augment.Description.Contains("效果"), true, "新增强化保留中文效果说明");
+            Equal(augment.Description.Contains("{{") || augment.Description.Contains("%i:"), false, "效果说明不泄露网站模板");
+        }
+        Equal(Assets.GameIconCatalog.Find("augments", 3121)?.Name, "水果化", "强化与相同编号装备分别映射");
+        Equal(Assets.GameIconCatalog.Find("items", 3121)?.Name, "末日寒冬", "补充强化不覆盖装备映射");
         Equal(Assets.GameIconCatalog.Find("items", 3089)!.Explanation.Contains("法术强度"), true, "装备图标说明包含实际属性");
         Equal(Assets.GameIconCatalog.Find("summoner-spells", 4)!.Explanation.Contains("冷却"), true, "技能图标说明包含冷却");
         Equal(Assets.GameIconCatalog.Find("masteries", 511)!.Explanation.Contains("强化召唤师技能"), true, "经典天赋保留效果说明");

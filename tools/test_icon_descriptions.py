@@ -7,18 +7,62 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 import download_assets as assets
+from PIL import Image
 from download_assets import plain_text, describe
 
 
 class IconDescriptionsTests(unittest.TestCase):
+    def test_source_image_change_preserves_old_file_until_new_png_is_valid(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "augments").mkdir()
+            target = root / "augments/2111.png"
+            Image.new("RGBA", (8, 8), "red").save(target)
+            before = target.read_bytes()
+            buffer = io.BytesIO()
+            Image.new("RGBA", (8, 8), "green").save(buffer, format="PNG")
+            entry = {"category": "augments", "id": "2111", "variant": "default", "file": "augments/2111.png", "sourceUrl": "https://game.gtimg.cn/new.png"}
+            with patch.object(assets, "ASSETS", root), patch.object(assets, "fetch", return_value=b"broken"):
+                self.assertEqual(assets.download(entry, force=True)["status"], "Failed")
+                self.assertEqual(target.read_bytes(), before)
+            with patch.object(assets, "ASSETS", root), patch.object(assets, "fetch", return_value=buffer.getvalue()):
+                self.assertEqual(assets.download(entry, force=True)["status"], "Passed")
+                self.assertNotEqual(target.read_bytes(), before)
+
     def test_current_catalog_retains_historical_match_icons_without_overwriting_current(self):
         def entry(category, identifier, name):
             return {"category": category, "id": identifier, "variant": "default", "name": name}
         old = [entry("items", "3040", "炽天使之拥"), entry("runes", "8138", "眼球收集器"),
-               entry("items", "1001", "旧鞋子"), entry("champions", "1", "旧英雄")]
+               entry("items", "1001", "旧鞋子"), entry("augments", "3018", "大腕"), entry("champions", "1", "旧英雄")]
         result = assets.retain_history_icons([entry("items", "1001", "当前鞋子")], old)
-        self.assertEqual({(x["category"], x["id"]) for x in result}, {("items", "3040"), ("runes", "8138"), ("items", "1001")})
+        self.assertEqual({(x["category"], x["id"]) for x in result}, {("items", "3040"), ("runes", "8138"), ("items", "1001"), ("augments", "3018")})
         self.assertEqual(next(x for x in result if x["id"] == "1001")["name"], "当前鞋子")
+
+    def test_augment_only_refresh_preserves_other_categories_and_old_ids(self):
+        for failed in [False, True]:
+            with self.subTest(failed=failed), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                icons = root / "icons"
+                icons.mkdir()
+                path = icons / "manifest.json"
+                old = {"sourcePage": "test", "entries": [
+                    {"category": "items", "id": "3121", "variant": "default", "name": "末日寒冬"},
+                    {"category": "augments", "id": "1001", "variant": "default", "name": "历史强化"}]}
+                path.write_text(json.dumps(old), encoding="utf-8")
+                before = path.read_bytes()
+                update = {"category": "augments", "id": "3121", "variant": "default", "name": "水果化", "sourceUrl": "https://game.gtimg.cn/fruitify.png"}
+                result = {**update, "status": "Failed" if failed else "Passed"}
+                with patch.object(assets, "ASSETS", icons), patch.object(assets, "REPORTS", root / "reports"), patch.object(sys, "argv", ["download_assets.py", "--augments-only"]), patch.object(assets, "collect_augments", return_value=[update]), patch.object(assets, "download", return_value=result), contextlib.redirect_stdout(io.StringIO()):
+                    code = assets.main()
+                self.assertEqual(code, 1 if failed else 0)
+                if failed:
+                    self.assertEqual(path.read_bytes(), before)
+                else:
+                    entries = json.loads(path.read_text(encoding="utf-8"))["entries"]
+                    self.assertEqual(len(entries), 3)
+                    self.assertIn(old["entries"][0], entries)
+                    self.assertIn(old["entries"][1], entries)
+                    self.assertIn(result, entries)
 
     def test_full_champion_name_uses_tencent_title_order(self):
         self.assertEqual(assets.hero_name({"name": "黑暗之女", "title": "安妮"}), "黑暗之女·安妮")

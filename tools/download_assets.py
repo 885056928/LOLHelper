@@ -226,12 +226,27 @@ def retain_history_icons(entries, previous):
     """旧战绩可能引用已从当前商店/符文目录移除的 ID，只补回缺失项，不覆盖当前资料。"""
     index = {(entry["category"], entry["id"], entry["variant"]): entry for entry in entries}
     for entry in previous:
-        if entry["category"] not in {"items", "runes"}:
+        if entry["category"] not in {"items", "runes", "augments"}:
             continue
         key = (entry["category"], entry["id"], entry["variant"])
         if key not in index:
             index[key] = entry
     return sorted(index.values(), key=lambda x: (x["category"], x["id"], x["variant"]))
+
+
+def collect_augments():
+    """按腾讯当前强化目录补齐原始 ID，不把装备或普通符文的相同编号混入此分类。"""
+    entries = []
+    for augment in metadata(SOURCES["augments"]):
+        identifier = str(augment["augmentID"])
+        if not identifier.isdigit() or not augment.get("name_cn") or not augment.get("large_Icon"):
+            raise ValueError("腾讯强化目录缺少有效 ID、中文名称或图标")
+        entries.append({"category": "augments", "id": identifier, "variant": "default", "name": augment["name_cn"],
+                        "sourceUrl": augment["large_Icon"], "file": f"augments/{identifier}.png",
+                        "description": describe("augments", augment), "descriptionSourceUrl": SOURCES["augments"]})
+    if not entries or len({entry["id"] for entry in entries}) != len(entries):
+        raise ValueError("腾讯强化目录为空或包含重复 ID")
+    return entries
 
 
 def collect():
@@ -324,12 +339,12 @@ def collect():
     return retain_history_icons(entries.values(), previous), errors
 
 
-def download(entry):
+def download(entry, force=False):
     try:
         target = (ASSETS / entry["file"]).resolve()
         # 外部目录和重试报告均需校验，禁止绝对路径或 ../ 越过本任务的资源目录。
         target.relative_to(ASSETS.resolve())
-        if target.is_file():
+        if target.is_file() and not force:
             with Image.open(target) as image:
                 image.verify()
         else:
@@ -354,10 +369,34 @@ def main():
     parser.add_argument("--retry-failed", action="store_true")
     parser.add_argument("--metadata-only", action="store_true", help="只更新已有图标说明，不下载或改写图片")
     parser.add_argument("--heroes-only", action="store_true", help="只更新已有英雄与技能名称、故事和属性，不下载图片")
+    parser.add_argument("--augments-only", action="store_true", help="按腾讯目录补齐海克斯强化图标及说明，保留其他分类和历史强化")
     args = parser.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
     REPORTS.mkdir(exist_ok=True)
     report_path = REPORTS / "icon-download-report.json"
+    if args.augments_only:
+        previous = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8-sig"))
+        try:
+            index = {(entry["category"], entry["id"], entry["variant"]): entry for entry in previous["entries"]}
+            # 同一个强化的图片地址也会随补丁改变；仅在来源变化时重新下载，校验成功前保留旧图片。
+            results = [download(entry, force=index.get((entry["category"], entry["id"], entry["variant"]), {}).get("sourceUrl") not in (None, entry["sourceUrl"]))
+                       for entry in collect_augments()]
+            report = {"sourceUrl": SOURCES["augments"], "entries": results}
+            (REPORTS / "augment-update-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            if any(entry["status"] != "Passed" for entry in results):
+                print("强化图标下载不完整，保留原有清单；详情见 reports/augment-update-report.json", flush=True)
+                return 1
+            for entry in results:
+                index[(entry["category"], entry["id"], entry["variant"])] = entry
+            previous["entries"] = sorted(index.values(), key=lambda x: (x["category"], x["id"], x["variant"]))
+            temporary = ASSETS / "manifest.pending.json"
+            temporary.write_text(json.dumps(previous, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(ASSETS / "manifest.json")
+            print(f"Updated {len(results)} Tencent augment icons; other categories and historical IDs retained", flush=True)
+            return 0
+        except Exception as error:
+            print(f"强化目录更新失败，保留原有清单：{error}", flush=True)
+            return 1
     if args.metadata_only or args.heroes_only:
         entries, errors = collect_heroes() if args.heroes_only else collect()
         # 完整读取失败时不发布部分更新，保留上一次可用的离线资料。
