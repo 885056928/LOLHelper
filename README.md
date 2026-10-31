@@ -70,9 +70,18 @@ dotnet build './英雄联盟助手.sln' -c Release
 分发时请保留构建输出目录的全部文件，包括 `Assets/Icons`。不要只复制 `Main.exe`。
 
 ```powershell
-# 发布到独立目录；目标机器仍需安装 .NET 10 Windows Desktop Runtime
+# 框架依赖发布；目标机器仍需安装 .NET 10 Windows Desktop Runtime
 dotnet publish Main/Main.csproj -c Release -o ./publish
+
+# 与 GitHub 发布包一致：Windows x64 自包含发布，目标机器无需安装 .NET
+dotnet publish Main/Main.csproj -p:PublishProfile=Windows-x64 -o ./publish/win-x64
 ```
+
+### 下载发布版本
+
+首个发布版本为 **v1.0.0**。在 [GitHub Releases](https://github.com/885056928/LOLHelper/releases/latest) 下载 `LOLHelper-v1.0.0-win-x64.zip`，解压完整目录后运行 `Main.exe`。适用于 Windows 10/11 x64，包内包含 .NET 10 Windows Desktop Runtime 和全部本地图标，无需另装 .NET；请勿只提取 EXE。仓库为私有时，需要登录有访问权限的 GitHub 账号才能下载。
+
+发布页提供 `SHA256SUMS.txt`；可使用 `Get-FileHash ./LOLHelper-v1.0.0-win-x64.zip -Algorithm SHA256` 对照校验。升级时关闭旧程序，将新版解压到新目录后运行。自动点赞、自动开始默认关闭，需要自行开启；自动化功能仍需在相应真实客户端场景验证。
 
 ## 项目结构
 
