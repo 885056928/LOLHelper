@@ -37,7 +37,7 @@ public sealed class MainViewModel : ObservableObject
     private string _lastUpdated = "尚未读取";
     private bool _autoAcceptEnabled = true;
     private bool _autoStartEnabled;
-    private bool _autoHonorEnabled;
+    private bool _autoHonorEnabled = true;
     private bool _isLoading;
     private bool _demo;
     private int _selectedPage;
@@ -589,6 +589,7 @@ public sealed class MainViewModel : ObservableObject
     {
         _demo = true;
         AutoAcceptEnabled = false;
+        AutoHonorEnabled = false;
         ConnectionStatus = "演示数据";
         Notice = "演示模式：不连接客户端，也不接受对局。";
         ApplyProfile(new PlayerProfile(1, "demo-0", "峡谷观察员#演示", 128, 0)

@@ -18,7 +18,7 @@
         <TextBlock Text="{Binding PhaseText}" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-        <CheckBox x:Name="AutoHonorCheckBox" Content="自动点赞" IsChecked="{Binding AutoHonorEnabled}" AutomationProperties.Name="结束后自动点赞开关" ToolTip="默认关闭。对局结束优先点赞组队好友，其余随机队友，按客户端名额提交；先完成点赞再自动返回房间。" Margin="0,0,12,0" />
+        <CheckBox x:Name="AutoHonorCheckBox" Content="自动点赞" IsChecked="{Binding AutoHonorEnabled}" AutomationProperties.Name="结束后自动点赞开关" ToolTip="默认开启，可随时关闭。对局结束优先点赞组队好友，其余随机队友，按客户端名额提交；先完成点赞再自动返回房间。" Margin="0,0,12,0" />
         <CheckBox x:Name="AutoStartCheckBox" Content="自动开始对局" IsChecked="{Binding AutoStartEnabled}" AutomationProperties.Name="自动开始对局开关" ToolTip="默认关闭。开启后结算结束自动返回房间，等待10秒；本人为房主且队伍就绪时开始匹配。关闭后停止自动操作。" Margin="0,0,12,0" />
         <CheckBox Content="自动接受对局" IsChecked="{Binding AutoAcceptEnabled}" AutomationProperties.Name="自动接受对局开关" ToolTip="开启后，找到对局时会自动确认；可随时关闭。" Margin="0,0,12,0" />
         <Button Content="刷新数据" Command="{Binding RefreshCommand}" Width="90" Padding="8,5" />

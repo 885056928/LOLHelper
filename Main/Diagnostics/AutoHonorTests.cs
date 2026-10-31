@@ -12,17 +12,20 @@ internal static class AutoHonorTests
 {
     public static async Task RunAsync()
     {
-        SelfTests.Equal(new MainViewModel().AutoHonorEnabled, false, "自动点赞默认关闭");
+        SelfTests.Equal(new MainViewModel().AutoHonorEnabled, true, "正常启动自动点赞默认开启");
+        var demoModel = new MainViewModel();
+        demoModel.LoadDemo();
+        SelfTests.Equal(demoModel.AutoHonorEnabled, false, "演示模式不启用自动点赞");
         var model = new MainViewModel();
         var window = new MainWindow(model, demo: true);
         var toggle = (CheckBox)window.FindName("AutoHonorCheckBox");
         await System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeAsync(() => window.UpdateLayout(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        toggle.IsChecked = true;
+        toggle.IsChecked = false;
         await System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        SelfTests.Equal(model.AutoHonorEnabled, true, "点赞开关绑定模型");
-        model.AutoHonorEnabled = false;
+        SelfTests.Equal(model.AutoHonorEnabled, false, "点赞开关可以随时关闭");
+        model.AutoHonorEnabled = true;
         await System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        SelfTests.Equal(toggle.IsChecked, false, "模型关闭同步到点赞开关");
+        SelfTests.Equal(toggle.IsChecked, true, "模型开启同步到点赞开关");
         await RespectsReturnOrderingAsync();
         using (var handler = new HonorHandler { Votes = 2 })
         using (var api = CreateApi(handler))
