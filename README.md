@@ -77,7 +77,13 @@ dotnet publish Main/Main.csproj -c Release -o ./publish
 dotnet publish Main/Main.csproj -p:PublishProfile=Windows-x64 -o ./publish/win-x64
 ```
 
-### 下载发布版本
+### 修改代码后一键生成可直接运行版本
+
+修改代码后，双击仓库根目录的 `Publish.cmd`，或在 PowerShell 执行 `./Publish.ps1`。脚本会编译当前工作目录中的代码（包含未提交修改），复用 `Windows-x64` 发布配置生成自包含程序，并运行发布后 EXE 的离线自检；无需先在 Visual Studio 手动生成。打包电脑需安装 .NET 10 SDK，首次发布可能需要联网下载运行时包。
+
+输出位于 `publish/LOLHelper-v版本-win-x64-时间戳/`：其中同名程序子目录包含可直接运行的 `Main.exe` 和全部资源；ZIP 用于分发，`SHA256SUMS.txt` 用于校验，`self-test.txt` 为离线自检结果。运行或分发时请保留完整目录。脚本自动读取 `Main/Main.csproj` 中的 `Version`，每次使用新目录，不覆盖旧发布；编译、自检或打包失败会报错，不提示发布成功。`Publish.cmd` 执行后保留窗口显示结果；脚本仅在本地生成文件，不提交代码或上传 GitHub。生成物已由现有 `publish/` 忽略规则排除。
+
+### 下载 GitHub 发布版本
 
 首个发布版本为 **v1.0.0**。在 [GitHub Releases](https://github.com/885056928/LOLHelper/releases/latest) 下载 `LOLHelper-v1.0.0-win-x64.zip`，解压完整目录后运行 `Main.exe`。适用于 Windows 10/11 x64，包内包含 .NET 10 Windows Desktop Runtime 和全部本地图标，无需另装 .NET；请勿只提取 EXE。仓库为私有时，需要登录有访问权限的 GitHub 账号才能下载。
 
