@@ -32,6 +32,12 @@ public partial class App : Application
                 Shutdown(0);
                 return;
             }
+            if (int.TryParse(ArgumentValue(e.Args, "--probe-mayhem-hero"), out var probeChampion))
+            {
+                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--hero-report") ?? "hero-recommendations.json", await LiveProbe.MayhemChampionRecommendationsAsync(probeChampion));
+                Shutdown(0);
+                return;
+            }
             if (ArgumentValue(e.Args, "--ocr-image") is { } ocrImage)
             {
                 await File.WriteAllTextAsync(ArgumentValue(e.Args, "--ocr-report") ?? "ocr-report.json", await AugmentOcrProbe.RunAsync(ocrImage));
@@ -55,12 +61,15 @@ public partial class App : Application
             if (e.Args.Contains("--mayhem-rankings"))
             {
                 // 排行预览仅执行只读探测，不启动主窗口或自动操作，供实际资料截图验证。
-                using var report = System.Text.Json.JsonDocument.Parse(await LiveProbe.MayhemRankingsAsync());
+                var previewChampion = int.TryParse(ArgumentValue(e.Args, "--champion"), out var selectedChampion) ? selectedChampion : 0;
+                using var report = System.Text.Json.JsonDocument.Parse(previewChampion > 0 ? await LiveProbe.MayhemChampionRecommendationsAsync(previewChampion) : await LiveProbe.MayhemRankingsAsync());
                 var result = report.RootElement;
                 var rankings = System.Text.Json.JsonSerializer.Deserialize<LCU_API.AramMayhemRankings>(result.GetProperty("Rankings"))!;
                 var rankingModel = new MayhemRankingsViewModel();
+                rankingModel.SelectChampion(previewChampion);
                 rankingModel.Apply(new(rankings, result.GetProperty("CheckedAt").GetDateTimeOffset(), result.GetProperty("IsStale").GetBoolean(),
                     result.GetProperty("Message").GetString()!), result.GetProperty("GameVersion").GetString()!);
+                if (previewChampion > 0) rankingModel.ApplyRecommendations(System.Text.Json.JsonSerializer.Deserialize<LCU_API.MayhemChampionRecommendations>(result.GetProperty("Recommendations"))!);
                 if (e.Args.Contains("--augments")) rankingModel.ShowAugmentsCommand.Execute(null);
                 window = new Views.MayhemRankingsWindow(rankingModel);
             }
@@ -86,7 +95,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--ocr-report") ?? ArgumentValue(e.Args, "--probe") ?? ArgumentValue(e.Args, "--probe-mayhem") ?? ArgumentValue(e.Args, "--update-icons") ?? "startup-error.txt";
+            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--hero-report") ?? ArgumentValue(e.Args, "--ocr-report") ?? ArgumentValue(e.Args, "--probe") ?? ArgumentValue(e.Args, "--probe-mayhem") ?? ArgumentValue(e.Args, "--update-icons") ?? "startup-error.txt";
             await File.WriteAllTextAsync(path, "FAIL: " + (e.Args.Contains("--self-test") ? ex.ToString() : ex.Message));
             Shutdown(1);
         }

@@ -28,7 +28,7 @@ internal static class MayhemRankingTests
         model.ApplyMayhemSelection(true);
         SelfTests.Equal(model.IsMayhemRankingAvailable, true, "海克斯选人尚未选择英雄时显示排行");
         model.ApplyMayhemSelection(false);
-        SelfTests.Equal(model.IsMayhemRankingAvailable, false, "已有英雄或非海克斯模式关闭排行");
+        SelfTests.Equal(model.IsMayhemRankingAvailable, false, "非海克斯模式关闭排行");
         foreach (var phase in new[] { "GameStart", "InProgress", "EndOfGame", "Lobby", "None" })
         {
             model.ApplyGamePhase("ChampSelect");
@@ -44,7 +44,10 @@ internal static class MayhemRankingTests
         SelfTests.Equal(await api.GetCurrentQueueIdAsync(), 2400, "游戏内评级模式读取真实队列ID");
         SelfTests.Equal((await api.GetMayhemSelectionAsync(profile)).IsAwaitingChampion, true, "通过本人cellId判断未选英雄，不取队伍第一位");
         local.Champion = 103;
-        SelfTests.Equal((await api.GetMayhemSelectionAsync(profile)).IsAwaitingChampion, false, "客户端分配了英雄即停止展示");
+        var selected = await api.GetMayhemSelectionAsync(profile);
+        SelfTests.Equal(selected.IsMayhemSelection, true, "选择英雄后海克斯排行仍可显示");
+        SelfTests.Equal(selected.ChampionId, 103, "当前英雄取自本人cellId");
+        SelfTests.Equal((await api.GetMayhemSelectionAsync(profile)).IsAwaitingChampion, false, "客户端分配了英雄后不再处于未选状态");
         local.Champion = 0;
         local.Queue = 450;
         SelfTests.Equal(await api.GetCurrentQueueIdAsync(), 450, "普通大乱斗不能作为游戏内海克斯评级资格");
@@ -64,15 +67,19 @@ internal static class MayhemRankingTests
         typeof(MainViewModel).GetField("_api", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(controlled, api);
         var observe = typeof(MainViewModel).GetMethod("ObserveMayhemRankingsAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         local.HoldVersion = true;
-        await ((Task)observe.Invoke(controlled, [api, true, CancellationToken.None])!).WaitAsync(TimeSpan.FromSeconds(5));
+        await ((Task)observe.Invoke(controlled, [api, true, 0, CancellationToken.None])!).WaitAsync(TimeSpan.FromSeconds(5));
         await local.VersionStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var ownedTask = (Task)typeof(MainViewModel).GetField("_rankingTask", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(controlled)!;
         SelfTests.Equal(ownedTask.IsCompleted, false, "慢速排行榜读取不阻塞阶段监控");
-        await (Task)observe.Invoke(controlled, [api, true, CancellationToken.None])!;
+        await (Task)observe.Invoke(controlled, [api, true, 0, CancellationToken.None])!;
         SelfTests.Equal(local.VersionCount, 1, "同一轮选人轮询不重复启动排行榜请求");
-        await ((Task)observe.Invoke(controlled, [api, false, CancellationToken.None])!).WaitAsync(TimeSpan.FromSeconds(5));
+        await ((Task)observe.Invoke(controlled, [api, true, 103, CancellationToken.None])!).WaitAsync(TimeSpan.FromSeconds(5));
+        SelfTests.Equal(controlled.IsMayhemRankingAvailable, true, "选择英雄后保持原排行窗口可用");
+        SelfTests.Equal(controlled.MayhemRankings.SelectedChampionId, 103, "选人变化同步到排行榜");
+        SelfTests.Equal(local.VersionCount, 2, "更换英雄取消并接续受控数据读取");
+        await ((Task)observe.Invoke(controlled, [api, false, 0, CancellationToken.None])!).WaitAsync(TimeSpan.FromSeconds(5));
         await local.VersionCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        SelfTests.Equal(ownedTask.IsCompleted, true, "选定英雄后等待旧排行任务取消结束");
+        SelfTests.Equal(ownedTask.IsCompleted, true, "离开海克斯选人后等待旧排行任务取消结束");
         SelfTests.Equal(controlled.IsMayhemRankingAvailable, false, "取消后窗口不可用");
         SelfTests.Equal(controlled.MayhemRankings.Rows.Count, 0, "取消后的旧响应不留在排行榜中");
         local.HoldVersion = false;
@@ -124,6 +131,13 @@ internal static class MayhemRankingTests
             SelfTests.Equal(cancellationObserved, true, "离开选人取消请求不能转成缓存成功");
             SelfTests.Equal(await File.ReadAllTextAsync(cachePath), before, "取消不得覆盖成功缓存");
             source.BeforeResponse = null;
+            var legacy = System.Text.Json.Nodes.JsonNode.Parse(before)!;
+            legacy["Rankings"]!["Champions"]![0]!["Key"] = "";
+            await File.WriteAllTextAsync(cachePath, legacy.ToJsonString());
+            count = source.Count;
+            var upgraded = await api.GetMayhemRankingsAsync("16.22.1", directory);
+            SelfTests.Equal(source.Count, count + 1, "旧缓存缺少英雄页面标识时升级目录");
+            SelfTests.Equal(upgraded.Rankings.Champions[0].Key, "hero1", "升级后补齐英雄页面标识");
             var expired = JsonSerializer.Deserialize<JsonElement>(before);
             var expiredJson = before.Replace(expired.GetProperty("CheckedAt").GetString()!, DateTimeOffset.UtcNow.AddDays(-2).ToString("O"));
             await File.WriteAllTextAsync(cachePath, expiredJson);
@@ -223,7 +237,7 @@ internal static class MayhemRankingTests
 
     private static string Fixture()
     {
-        var heroes = Enumerable.Range(1, 12).Reverse().Select(i => new { rank = i, champion_id = i, name = "测试英雄" + i, tier = 1,
+        var heroes = Enumerable.Range(1, 12).Reverse().Select(i => new { rank = i, champion_id = i, name = "测试英雄" + i, tier = 1, key = "hero" + i,
             image_url = "https://opgg-static.akamaized.net/meta/images/lol/16.21.1/champion/Annie.png" });
         var data = JsonSerializer.Serialize(new { champions = heroes });
         var augments = """{"data":[{"id":3086,"name":"小蜜蜂!!!","tier":0,"performance":99,"popular":8},{"id":3176,"name":"强化!","tier":0,"performance":85,"popular":12},{"id":99999,"tier":5,"performance":140,"popular":0.01}]}""";

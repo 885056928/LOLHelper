@@ -5,6 +5,24 @@ namespace Main.Diagnostics;
 
 internal static class LiveProbe
 {
+    /// <summary>读取指定英雄的真实推荐；未启动客户端时只使用已记录安装版本，不发送游戏操作。</summary>
+    public static async Task<string> MayhemChampionRecommendationsAsync(int championId)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var connection = await LcuConnectionDiscovery.DiscoverAsync(timeout.Token);
+        using var api = connection is not null ? new LcuClient(connection) :
+            new LcuClient(new System.Net.Http.HttpClient { BaseAddress = new Uri("https://127.0.0.1:12345") });
+        var version = connection is not null ? await api.GetGameVersionAsync(timeout.Token) :
+            IconDatabase.Read(IconDatabase.DefaultDirectory)?.GameVersion ?? throw new InvalidOperationException("没有已记录的游戏版本，请先连接客户端。");
+        var result = await api.GetMayhemRankingsAsync(version, LcuClient.MayhemRankingDirectory, token: timeout.Token);
+        var champion = result.Rankings.Champions.FirstOrDefault(x => x.ChampionId == championId)
+            ?? throw new InvalidOperationException("榜单未收录指定英雄。");
+        var recommendations = await api.GetMayhemChampionRecommendationsAsync(champion, result.Rankings.Patch, LcuClient.MayhemRankingDirectory, token: timeout.Token);
+        return JsonSerializer.Serialize(new { Status = "Passed", ReadOnly = true, GameVersion = version,
+            VersionSource = connection is null ? "已记录安装版本" : "当前客户端", result.IsStale, result.CheckedAt, result.Message,
+            result.Rankings, Recommendations = recommendations }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
     /// <summary>只读验证海克斯模式与排行榜，不启动自动接受、点赞或开始匹配。</summary>
     public static async Task<string> MayhemRankingsAsync()
     {

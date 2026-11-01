@@ -18,6 +18,7 @@
     <StackPanel Margin="0,0,0,10">
       <TextBlock Text="海克斯大乱斗" FontSize="20" FontWeight="Bold" />
       <TextBlock Text="{Binding VersionText}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+      <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
     </StackPanel>
     <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,10">
       <Button Content="英雄排名" Command="{Binding ShowChampionsCommand}" Margin="0,0,4,0" Padding="10,7">
@@ -36,10 +37,10 @@
       <ListBox x:Name="RankingList" ItemsSource="{Binding Rows}" Background="{StaticResource SurfaceBrush}" BorderThickness="0"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                HorizontalContentAlignment="Stretch" AutomationProperties.Name="当前页排行榜">
-        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="2" /><Setter Property="Margin" Value="0,1" /></Style></ListBox.ItemContainerStyle>
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,1" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="Transparent" /><Style.Triggers><DataTrigger Binding="{Binding IsPinned}" Value="True"><Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}" /></DataTrigger></Style.Triggers></Style></ListBox.ItemContainerStyle>
         <ListBox.ItemTemplate><DataTemplate>
           <Grid MinHeight="28"><Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /><ColumnDefinition Width="38" /></Grid.ColumnDefinitions>
-            <TextBlock Text="{Binding Rank}" FontFamily="Consolas" Foreground="{StaticResource MutedBrush}" />
+            <TextBlock Text="{Binding RankText}" FontFamily="Consolas" Foreground="{StaticResource MutedBrush}" />
             <views:GameIcon Grid.Column="1" IconId="{Binding IconId}" Category="{Binding Category}" Width="28" Height="28" />
             <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="4,0">
               <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
@@ -59,6 +60,7 @@
     <Grid Grid.Row="6"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
       <StackPanel>
         <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding RecommendationState}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Text="来源 OP.GG · 全体英雄 / 全体强化符文" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" />
       </StackPanel>
       <Button Grid.Column="1" Content="重新读取" Command="{Binding RetryCommand}" IsEnabled="{Binding CanRetry}" Padding="8,5" Margin="8,0,0,0" VerticalAlignment="Top" />

@@ -74,7 +74,7 @@ public partial class MainWindow : Window
     {
         if (sender is Views.MayhemRankingsWindow window) window.Closed -= OnMayhemRankingsClosed;
         _mayhemRankingsWindow = null;
-        // 用户主动关闭后，本次未选英雄期间不反复弹出；下一次进入该状态恢复自动展示。
+        // 用户主动关闭后，本次选人期间不反复弹出；下一轮海克斯选人恢复自动展示。
         _mayhemDismissed = _viewModel.IsMayhemRankingAvailable;
     }
 

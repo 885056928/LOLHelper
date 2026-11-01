@@ -37,10 +37,11 @@ public sealed partial class LcuClient
         var localCell = LcuJson.Get(session.Value, "localPlayerCellId");
         var team = LcuJson.Get(session.Value, "myTeam");
         // 匿名选人也有 cellId；不能使用可隐藏的玩家身份判断本人，更不能把缺失会话当成未选英雄。
-        var awaiting = queue == 2400 && localCell.ValueKind == JsonValueKind.Number && team.ValueKind == JsonValueKind.Array &&
-            team.EnumerateArray().Any(x => LcuJson.Number(x, "cellId") == localCell.GetInt32() &&
-                LcuJson.Get(x, "championId").ValueKind == JsonValueKind.Number && LcuJson.Number(x, "championId") == 0);
-        return new(roster, awaiting);
+        var selfMember = localCell.ValueKind == JsonValueKind.Number && team.ValueKind == JsonValueKind.Array
+            ? team.EnumerateArray().FirstOrDefault(x => LcuJson.Number(x, "cellId") == localCell.GetInt32()) : default;
+        var championId = (int)LcuJson.Number(selfMember, "championId");
+        var mayhem = queue == 2400 && LcuJson.Get(selfMember, "championId").ValueKind == JsonValueKind.Number && championId >= 0;
+        return new(roster, mayhem && championId == 0) { IsMayhemSelection = mayhem, ChampionId = championId };
     }
 
     /// <summary>每个游戏版本至多每日联网检查一次；网络失败保留旧榜并明确标记，绝不把旧数据记成更新成功。</summary>
@@ -65,7 +66,7 @@ public sealed partial class LcuClient
         {
             System.Diagnostics.Debug.WriteLine("海克斯排行榜缓存不可用：" + ex.GetType().Name);
         }
-        if (!force && cached is not null && cached.CheckedForPatch == patch && cached.CheckedAt <= DateTimeOffset.UtcNow &&
+        if (!force && cached is not null && cached.Rankings.Champions.All(x => !string.IsNullOrWhiteSpace(x.Key)) && cached.CheckedForPatch == patch && cached.CheckedAt <= DateTimeOffset.UtcNow &&
             DateTimeOffset.UtcNow - cached.CheckedAt < TimeSpan.FromDays(1))
             return new(cached.Rankings, cached.CheckedAt, false, "使用今日已检查的排行榜");
         try

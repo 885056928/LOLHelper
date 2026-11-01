@@ -316,7 +316,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var selection = await _api.GetMayhemSelectionAsync(_profile!, token);
             roster = selection.Roster;
-            await ObserveMayhemRankingsAsync(_api, selection.IsAwaitingChampion, token);
+            await ObserveMayhemRankingsAsync(_api, selection.IsMayhemSelection, selection.ChampionId, token);
         }
         else
         {
