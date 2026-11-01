@@ -41,11 +41,13 @@ internal static class MayhemRankingTests
         using var source = new RankingHandler();
         using var api = new LcuClient(new HttpClient(local) { BaseAddress = new Uri("https://127.0.0.1:12345") }, resourceClient: new HttpClient(source));
         var profile = new PlayerProfile(1, "self", "测试", 1, 1);
+        SelfTests.Equal(await api.GetCurrentQueueIdAsync(), 2400, "游戏内评级模式读取真实队列ID");
         SelfTests.Equal((await api.GetMayhemSelectionAsync(profile)).IsAwaitingChampion, true, "通过本人cellId判断未选英雄，不取队伍第一位");
         local.Champion = 103;
         SelfTests.Equal((await api.GetMayhemSelectionAsync(profile)).IsAwaitingChampion, false, "客户端分配了英雄即停止展示");
         local.Champion = 0;
         local.Queue = 450;
+        SelfTests.Equal(await api.GetCurrentQueueIdAsync(), 450, "普通大乱斗不能作为游戏内海克斯评级资格");
         SelfTests.Equal((await api.GetMayhemSelectionAsync(profile)).IsAwaitingChampion, false, "普通大乱斗不能显示海克斯榜");
         local.Queue = 2400;
         local.HideCell = true;

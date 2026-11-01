@@ -32,6 +32,12 @@ public partial class App : Application
                 Shutdown(0);
                 return;
             }
+            if (ArgumentValue(e.Args, "--ocr-image") is { } ocrImage)
+            {
+                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--ocr-report") ?? "ocr-report.json", await AugmentOcrProbe.RunAsync(ocrImage));
+                Shutdown(0);
+                return;
+            }
             if (e.Args.Contains("--update-icons"))
             {
                 await File.WriteAllTextAsync(ArgumentValue(e.Args, "--update-icons") ?? "icon-update-result.json", await LiveProbe.UpdateIconsAsync());
@@ -80,7 +86,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--probe") ?? ArgumentValue(e.Args, "--probe-mayhem") ?? ArgumentValue(e.Args, "--update-icons") ?? "startup-error.txt";
+            var path = ArgumentValue(e.Args, "--self-test") ?? ArgumentValue(e.Args, "--ocr-report") ?? ArgumentValue(e.Args, "--probe") ?? ArgumentValue(e.Args, "--probe-mayhem") ?? ArgumentValue(e.Args, "--update-icons") ?? "startup-error.txt";
             await File.WriteAllTextAsync(path, "FAIL: " + (e.Args.Contains("--self-test") ? ex.ToString() : ex.Message));
             Shutdown(1);
         }

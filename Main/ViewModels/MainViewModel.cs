@@ -322,6 +322,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             roster = await _api.GetRosterAsync(phase, _profile!, token);
         }
+        await ObserveAugmentOverlayGameAsync(token);
         var signature = phase is "ChampSelect" or "GameStart" or "InProgress" or "Reconnect"
             ? string.Join('|', roster.Select(x => $"{x.Team}:{x.Slot}:{x.SummonerId}:{x.Puuid}:{x.IsAnonymous}:{x.Name}")) : "";
         var changed = signature != _rosterSignature;
@@ -694,6 +695,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_phase == phase) return false;
         _phase = phase;
+        ResetAugmentOverlayGame();
         if (phase != "ChampSelect") ApplyMayhemSelection(false);
         // 先清除上一阶段的名单，再通知窗口显示，避免短暂展示上一场或已过期的队伍。
         Allies.Clear();

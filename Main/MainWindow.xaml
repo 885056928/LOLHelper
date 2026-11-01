@@ -25,7 +25,7 @@
       </StackPanel>
     </Grid>
     <Border Grid.Row="1" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Margin="76,0,18,6" Padding="0,5">
-      <DockPanel><TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" Margin="16,0,0,0" /><TextBlock Text="{Binding Notice}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource MutedBrush}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
+      <DockPanel><CheckBox x:Name="AugmentOverlayCheckBox" DockPanel.Dock="Right" Content="游戏内强化评级" IsChecked="{Binding AugmentOverlayEnabled}" ToolTip="{Binding AugmentOverlayStatus}" AutomationProperties.Name="游戏内强化评级开关" Margin="12,0,0,0" /><TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" Margin="16,0,0,0" /><TextBlock Text="{Binding Notice}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource MutedBrush}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
     </Border>
     <Grid Grid.Row="2">
       <Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -109,7 +109,8 @@
     <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"><DockPanel Grid.Row="3" Margin="12,0" LastChildFill="True">
       <TextBlock Text="{Binding LastUpdated, StringFormat=最后读取：{0}}" DockPanel.Dock="Right" Style="{StaticResource Caption}" />
       <TextBlock Text="{Binding IconDatabaseStatus}" ToolTip="{Binding IconDatabaseStatus}" DockPanel.Dock="Right" MaxWidth="260" Margin="12,0" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}" />
-      <TextBlock Text="英雄联盟助手并非 Riot Games 官方产品，不代表 Riot Games 的观点。" Style="{StaticResource Caption}" />
+      <TextBlock Text="{Binding AugmentOverlayStatus}" ToolTip="{Binding AugmentOverlayStatus}" DockPanel.Dock="Right" MaxWidth="240" Margin="6,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock Text="英雄联盟助手并非 Riot Games 官方产品，不代表 Riot Games 的观点。" ToolTip="英雄联盟助手并非 Riot Games 官方产品，不代表 Riot Games 的观点。" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{StaticResource Caption}" />
     </DockPanel></Border>
   </Grid>
   </Grid>

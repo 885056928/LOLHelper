@@ -8,6 +8,13 @@ public sealed partial class LcuClient
     public static string MayhemRankingDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LOLHelper", "Rankings");
     private sealed record MayhemRankingCache(string CheckedForPatch, DateTimeOffset CheckedAt, AramMayhemRankings Rankings);
 
+    /// <summary>读取当前对局队列；过渡阶段会话未就绪时返回0，不猜测游戏模式。</summary>
+    public async Task<int> GetCurrentQueueIdAsync(CancellationToken token = default)
+    {
+        var game = await ReadAsync("/lol-gameflow/v1/session", "读取当前队列", token, allowMissing: true);
+        return game is null ? 0 : (int)LcuJson.Number(LcuJson.Get(LcuJson.Get(game.Value, "gameData"), "queue"), "id");
+    }
+
     /// <summary>选人名单与本人选择来自同一份会话；模式必须由当前对局队列确认，不能靠窗口标题推断。</summary>
     public async Task<MayhemSelectionSnapshot> GetMayhemSelectionAsync(PlayerProfile self, CancellationToken token = default)
     {

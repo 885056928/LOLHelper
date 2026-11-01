@@ -15,6 +15,8 @@ public partial class MainWindow : Window
     private Views.AnalysisWindow? _analysisWindow;
     private Views.MayhemRankingsWindow? _mayhemRankingsWindow;
     private bool _mayhemDismissed;
+    private Overlay.AugmentOverlaySession? _augmentOverlay;
+    private Task _augmentOverlayTask = Task.CompletedTask;
 
     public MainWindow(MainViewModel viewModel, bool demo = false)
     {
@@ -30,7 +32,12 @@ public partial class MainWindow : Window
         _viewModel.PropertyChanged += OnModelPropertyChanged;
         _viewModel.ClientWindowObserved += OnClientWindowObserved;
         UpdateAnalysisWindow();
-        if (!_demo) _monitor = _viewModel.RunAsync(_lifetime.Token);
+        if (!_demo)
+        {
+            _monitor = _viewModel.RunAsync(_lifetime.Token);
+            _augmentOverlay = new Overlay.AugmentOverlaySession(_viewModel);
+            _augmentOverlayTask = _augmentOverlay.RunAsync(_lifetime.Token);
+        }
     }
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -103,6 +110,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (_closeRequested) return;
         _closeRequested = true;
+        _augmentOverlay?.Hide();
         _viewModel.PropertyChanged -= OnModelPropertyChanged;
         _viewModel.ClientWindowObserved -= OnClientWindowObserved;
         _mayhemRankingsWindow?.Close();
@@ -111,6 +119,7 @@ public partial class MainWindow : Window
         {
             await _lifetime.CancelAsync();
             await _monitor;
+            await _augmentOverlayTask;
             await _viewModel.StopPersonalDetailsAsync();
         }
         finally

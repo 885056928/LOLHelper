@@ -13,5 +13,6 @@
     <Resource Include="Assets/Fonts/iconfont.ttf" />
     <Resource Include="Assets/AppIcon/app.ico" />
     <Content Include="Assets/Icons/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Overlay/Recognize-Augments.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

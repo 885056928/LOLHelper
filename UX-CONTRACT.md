@@ -4,6 +4,7 @@
 
 | 能力 | 统一实现 | 行为与验证 |
 | --- | --- | --- |
+| 游戏内强化评级 | MainViewModel.AugmentOverlay / AugmentOverlaySession / AugmentOcrWorker / AugmentCardMatcher / AugmentOverlayWindow | 默认开启，2400且游戏/重连时才具备资格；仅前台游戏窗口截图，辅助进程前后复核句柄/进程/坐标/DPI，画面仅本机内存。三个同排标题完整识别后显示对应全局榜T0/T1，长名称优先于重叠子串，缺梯队显示未知，缺标题整组隐藏；版本不符暂停。覆盖层无标题栏、不激活、原生命中穿透；切屏事件隐藏，关闭开关/阶段变化取消识别，退出等待释放进程。快速重开解除暂停，底部状态保留错误和完整悬停；单卡实图与三卡合成图OCR、匹配/绑定/取消/原生样式自检，真实对局与混合DPI尚待实测 |
 | 海克斯选人排行 | LcuClient.GetMayhemSelectionAsync/GetMayhemRankingsAsync / MayhemRankingsViewModel / MayhemRankingsWindow / ClientSidePlacement | 仅2400、ChampSelect、本人cellId对应championId为0时展示；英雄已分配/选定、退出或断连关闭。共享原阶段监控，无新定时器，独立受控读取不阻塞战绩或自动操作；取消等待完成再释放连接。每日缓存、游戏补丁变化重新检查、手动重试，版本差异与失败旧榜明确说明。客户端左侧定位、最小化隐藏恢复重现、左缘空间不足贴工作区，用户本轮关闭不重弹。列表每页10项，类别切换/搜索重置页码，边界禁用，清除回焦点；真实HTTP/缓存/任务/窗口与窄窗自检，混合DPI多屏仍需实际验证 |
 | 导航 | MainViewModel.NavigateCommand | 个人概览、战绩、图标资料保持主窗口页面；“对局分析”在选人、加载及游戏中打开或激活独立窗口 |
 | 窗口外观 | Theme.xaml / WindowTitleBar / WindowChrome | 全部窗口复用炭灰绿色主题与圆角标题栏；置顶、最小化、最大化/还原、关闭有中文工具提示与自动化名称，关闭经过宿主既有清理；图标导航保留 Tab 与按钮键盘语义 |
