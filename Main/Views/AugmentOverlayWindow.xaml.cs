@@ -15,6 +15,7 @@ public partial class AugmentOverlayWindow : Window
     }
 
     private readonly AugmentOverlayViewModel _model = new();
+    private GameFrameBounds? _shownBounds;
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
@@ -38,7 +39,11 @@ public partial class AugmentOverlayWindow : Window
         var toDip = HwndSource.FromHwnd(handle)?.CompositionTarget?.TransformFromDevice.M11 ?? 1;
         var scale = bounds.Width / (double)frame.Width * toDip;
         _model.SetLabels(cards.Select(x => new AugmentTierLabel(x.MarkerCenter.X * scale - 38, x.MarkerCenter.Y * scale - 23, x.TierText)).ToArray());
-        GameOverlayNative.SetWindowPos(handle, new IntPtr(-1), bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0010);
+        if (_shownBounds != bounds || !IsVisible)
+        {
+            GameOverlayNative.SetWindowPos(handle, new IntPtr(-1), bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0010);
+            _shownBounds = bounds;
+        }
         if (!IsVisible) Show();
     }
 }

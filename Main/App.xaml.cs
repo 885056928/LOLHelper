@@ -40,7 +40,7 @@ public partial class App : Application
             }
             if (ArgumentValue(e.Args, "--ocr-image") is { } ocrImage)
             {
-                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--ocr-report") ?? "ocr-report.json", await AugmentOcrProbe.RunAsync(ocrImage));
+                await File.WriteAllTextAsync(ArgumentValue(e.Args, "--ocr-report") ?? "ocr-report.json", await AugmentOcrProbe.RunAsync(ocrImage, ArgumentValue(e.Args, "--ocr-baseline")));
                 Shutdown(0);
                 return;
             }

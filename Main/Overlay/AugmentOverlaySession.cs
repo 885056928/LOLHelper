@@ -15,9 +15,22 @@ internal sealed class AugmentOverlaySession
     private CancellationTokenSource? _session;
     private bool _closed;
     private bool _blocked;
+    private AugmentSelectionTracker? _selection;
+    private GameFrameBounds? _observedBounds;
     private bool Eligible => _model.AugmentOverlayEnabled && _model.IsMayhemGame;
 
-    public void Hide() { if (!_closed) _window.Hide(); }
+    public void Hide()
+    {
+        _selection?.Reset();
+        _observedBounds = null;
+        if (!_closed) _window.Hide();
+    }
+
+    internal void CheckForeground(GameFrameBounds? current)
+    {
+        // 前台事件会排队；回到同一个游戏窗口后到达的旧事件不能再次隐藏刚更新的标签。
+        if (current is null || current != _observedBounds) Hide();
+    }
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -56,11 +69,12 @@ internal sealed class AugmentOverlaySession
                         rankings = result.Rankings;
                     }
                     var matcher = new AugmentCardMatcher(rankings);
+                    _selection = new AugmentSelectionTracker(matcher);
                     await using var worker = new AugmentOcrWorker();
                     using var foreground = new GameOverlayNative.ForegroundWatcher(() =>
                     {
                         // 切出游戏立即撤下标签；排队的回调在窗口结束后也不得重新访问已关闭窗口。
-                        _window.Dispatcher.InvokeAsync(Hide);
+                        _window.Dispatcher.InvokeAsync(() => CheckForeground(GameOverlayNative.ForegroundGame()));
                     });
                     do
                     {
@@ -72,15 +86,18 @@ internal sealed class AugmentOverlaySession
                             _model.AugmentOverlayStatus = "强化评级：等待游戏前台窗口";
                             continue;
                         }
+                        if (_observedBounds is not null && _observedBounds != bounds) Hide();
                         var frame = await worker.ReadAsync(new { bounds.X, bounds.Y, bounds.Width, bounds.Height, bounds.DpiAwareness, WindowHandle = bounds.Handle.ToInt64() }, active);
                         active.ThrowIfCancellationRequested();
                         // OCR期间可能切出、移动窗口或换分辨率，旧画面结果必须丢弃。
                         if (!Eligible || GameOverlayNative.ForegroundGame() != bounds) { Hide(); continue; }
-                        var cards = matcher.FindSelection(frame);
+                        var cards = _selection.Update(frame);
                         if (cards.Count == 3)
                         {
                             _window.ShowCards(bounds, frame, cards);
-                            _model.AugmentOverlayStatus = "强化评级：已显示3张卡片 · " + rankings.Patch + "全局榜";
+                            _observedBounds = bounds;
+                            _model.AugmentOverlayStatus = cards.Any(x => x.IsPending) ? "强化评级：刷新中的卡片显示…，其他评级保持" :
+                                "强化评级：已显示3张卡片 · " + rankings.Patch + "全局榜";
                         }
                         else
                         {

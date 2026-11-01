@@ -7,7 +7,8 @@ namespace Main.Overlay;
 
 internal sealed record AugmentCard(int Id, string Name, int? Tier, Rect NameBounds)
 {
-    public string TierText => Tier is { } value ? "T" + value : "未知";
+    public bool IsPending { get; init; }
+    public string TierText => IsPending ? "…" : Tier is { } value ? "T" + value : "未知";
     // 以识别到的标题字号作为缩放基准，将标记放在卡片下方空白处，而不是写死屏幕坐标。
     public Point MarkerCenter => new(NameBounds.Left + NameBounds.Width / 2, NameBounds.Top + NameBounds.Height * 9.5);
 }
@@ -28,6 +29,9 @@ internal sealed class AugmentCardMatcher
     private readonly Dictionary<string, (int Id, string Name, int? Tier)> _names;
 
     public IReadOnlyList<AugmentCard> FindTitles(OcrFrame frame)
+        => FindTitleCandidates(frame).GroupBy(x => x.Id).Select(x => x.OrderByDescending(y => y.NameBounds.Height).First()).OrderBy(x => x.NameBounds.Left).ToArray();
+
+    internal IReadOnlyList<AugmentCard> FindTitleCandidates(OcrFrame frame)
     {
         var found = new List<AugmentCard>();
         foreach (var line in frame.Words.GroupBy(x => x.Line))
@@ -52,18 +56,47 @@ internal sealed class AugmentCardMatcher
         return found.Where(candidate => !found.Any(other => other.Id != candidate.Id && Normalize(other.Name).Length > Normalize(candidate.Name).Length &&
                 Rect.Intersect(other.NameBounds, candidate.NameBounds) is var overlap && !overlap.IsEmpty &&
                 overlap.Width * overlap.Height >= candidate.NameBounds.Width * candidate.NameBounds.Height * .75))
-            .GroupBy(x => x.Id).Select(x => x.OrderByDescending(y => y.NameBounds.Height).First()).OrderBy(x => x.NameBounds.Left).ToArray();
+            .DistinctBy(x => (x.Id, x.NameBounds)).OrderBy(x => x.NameBounds.Left).ToArray();
     }
 
     public IReadOnlyList<AugmentCard> FindSelection(OcrFrame frame)
     {
-        var titles = FindTitles(frame);
-        // 必须确认三个横向分离、同高度的标题；不以单个HUD文字或旧截图猜测当前选择面板。
-        if (titles.Count != 3 || titles[2].NameBounds.Left - titles[0].NameBounds.Left < frame.Width * .25 ||
-            titles.Zip(titles.Skip(1)).Any(pair => pair.Second.NameBounds.Left - pair.First.NameBounds.Right < frame.Width * .05) ||
-            titles.Max(x => x.NameBounds.Top) - titles.Min(x => x.NameBounds.Top) > titles.Max(x => x.NameBounds.Height) * 2 ||
-            titles.Any(x => x.MarkerCenter.Y + 24 >= frame.Height)) return [];
-        return titles;
+        var titles = FindTitleCandidates(frame);
+        AugmentCard[] best = [];
+        var bestHeight = 0d;
+        var bestAlignment = double.MaxValue;
+        var ambiguous = false;
+        var tolerance = frame.Width * .002;
+        // 悬停提示可带来额外标题或同一强化的第二个位置；按三卡的同排、等距布局筛选，而不是要求全屏恰好三个名称。
+        for (var left = 0; left < titles.Count - 2; left++)
+        for (var middle = left + 1; middle < titles.Count - 1; middle++)
+        for (var right = middle + 1; right < titles.Count; right++)
+        {
+            var row = new[] { titles[left], titles[middle], titles[right] };
+            if (row.Select(x => x.Id).Distinct().Count() != 3) continue;
+            var centers = row.Select(x => x.NameBounds.Left + x.NameBounds.Width / 2).ToArray();
+            var firstGap = centers[1] - centers[0];
+            var secondGap = centers[2] - centers[1];
+            var spread = row.Max(x => x.NameBounds.Top) - row.Min(x => x.NameBounds.Top);
+            var height = row.Average(x => x.NameBounds.Height);
+            if (Math.Min(firstGap, secondGap) < frame.Width * .12 || Math.Max(firstGap, secondGap) > Math.Min(firstGap, secondGap) * 1.4 ||
+                spread > row.Max(x => x.NameBounds.Height) * .75 || row.Any(x => x.MarkerCenter.Y + 24 >= frame.Height)) continue;
+            // 卡片标题应同高、等距；不能因悬停提示字号更大就让它抢占真实卡槽。
+            var alignment = spread + Math.Abs(firstGap - secondGap) + (row.Max(x => x.NameBounds.Height) - row.Min(x => x.NameBounds.Height)) * 4;
+            if (alignment < bestAlignment - tolerance)
+            {
+                best = row;
+                bestHeight = height;
+                bestAlignment = alignment;
+                ambiguous = false;
+            }
+            else if (Math.Abs(alignment - bestAlignment) <= tolerance)
+            {
+                if (!row.Select(x => x.Id).SequenceEqual(best.Select(x => x.Id))) ambiguous = true;
+                else if (height > bestHeight) { best = row; bestHeight = height; }
+            }
+        }
+        return ambiguous ? [] : best;
     }
 
     private static string Normalize(string text) => string.Concat(text.Normalize(NormalizationForm.FormKC).Where(char.IsLetterOrDigit));
