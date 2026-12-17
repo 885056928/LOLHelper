@@ -142,7 +142,7 @@ public sealed partial class LcuClient : IDisposable
         // 0..199 为当前已验证的请求范围；实际数量由客户端决定，不再截断为十五局。
         => ReadHistoryRangeAsync(player, 199, false, token);
 
-    private async Task<IReadOnlyList<MatchRecord>> ReadHistoryRangeAsync(PlayerProfile player, int endIndex, bool recentOnly, CancellationToken token)
+    internal async Task<IReadOnlyList<MatchRecord>> ReadHistoryRangeAsync(PlayerProfile player, int endIndex, bool recentOnly, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(player.Puuid)) throw new ArgumentException("玩家缺少可用标识。", nameof(player));
         var root = (await ReadAsync("/lol-match-history/v1/products/lol/" + Uri.EscapeDataString(player.Puuid) + $"/matches?begIndex=0&endIndex={endIndex}", recentOnly ? "读取最近十五局" : "读取个人战绩", token))!.Value;

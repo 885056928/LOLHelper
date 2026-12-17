@@ -11,14 +11,17 @@ namespace Main.ViewModels;
 
 public sealed partial class MainViewModel : ObservableObject
 {
-    public MainViewModel()
+    public MainViewModel() : this(null) { }
+
+    internal MainViewModel(MatchHistoryDatabase? historyDatabase)
     {
+        _historyDatabase = historyDatabase;
         NavigateCommand = new RelayCommand(Navigate);
         OpenRecentMatchCommand = new RelayCommand(OpenRecentMatch);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
         SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
-        RetryPersonalDetailsCommand = new RelayCommand(_ => { if (SelectedPersonalMatch is not null) ReloadPersonalDetails(); });
+        RetryPersonalDetailsCommand = new RelayCommand(RetryPersonalDetails);
         PreviousPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(-1));
         NextPersonalPageCommand = new RelayCommand(_ => MovePersonalPage(1));
         MayhemRankings.RetryRequested += RequestMayhemRankingRefresh;
@@ -36,6 +39,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AutoMatchmakingState _autoMatchmaking = new();
     private readonly AutoHonorState _autoHonor = new();
     private PlayerProfile? _profile;
+    private readonly MatchHistoryDatabase? _historyDatabase;
+    private PlayerProfile? _historyOwner;
     private CancellationTokenSource? _contentCancellation;
     private Task _contentTask = Task.CompletedTask;
     private bool _contentRefreshesPersonal;
@@ -79,7 +84,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string DetailsHint => _profile is null
+    public string DetailsHint => _profile is null && _historyOwner is null
         ? "连接客户端后可查看该局全员详情。"
         : "选择左侧一场战绩，查看该局全员对局。";
     public string GameVersionText { get => _gameVersionText; private set => Set(ref _gameVersionText, value); }
@@ -221,7 +226,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void OpenRecentMatch(object? parameter)
     {
-        // 断连时仍可定位已读取的记录，详情请求由 ReloadPersonalDetails 的生命周期检查拦截。
+        // 断连时仍可定位已读取的记录，并查看本地保存的详情。
         if (parameter is not MatchRecord match) return;
         // 胜负带跨越两页。先定位当前数据中的场次，再切页，避免自动加载错误的首局。
         var index = PersonalMatches.IndexOf(match);
@@ -249,6 +254,7 @@ public sealed partial class MainViewModel : ObservableObject
         using var timer = new PeriodicTimer(MonitorInterval);
         try
         {
+            await RestoreHistoryAsync(cancellationToken);
             do
             {
                 try
@@ -269,9 +275,14 @@ public sealed partial class MainViewModel : ObservableObject
                     _api?.Dispose();
                     _api = null;
                     ClearGameVersion();
-                    SelectedPersonalMatch = null;
                     await StopPersonalDetailsAsync();
                     _profile = null;
+                    _personalDetailsStopped = false;
+                    if (_historyOwner is not null)
+                    {
+                        ShowOfflineStatus();
+                        if (SelectedPersonalMatch is not null && PersonalDetails?.Players.Count is not > 0) ReloadPersonalDetails();
+                    }
                     NotifyExperience();
                     ProfileIcon = null;
                     ProfileIconStatus = "连接客户端后读取头像";
@@ -316,15 +327,14 @@ public sealed partial class MainViewModel : ObservableObject
             if (connection is null) { ConnectionStatus = "等待客户端"; return; }
             _api = new LcuClient(connection, _acceptance, _autoMatchmaking, _autoHonor);
             ClientProcessId = connection.ClientWindowProcessId;
-            ApplyProfile(await _api.GetCurrentProfileAsync(token));
-            PersonalMatches.Clear();
-            NotifyPersonalSummary();
+            await SetConnectedProfileAsync(await _api.GetCurrentProfileAsync(token));
             _refreshRequested = true;
             ConnectionStatus = "客户端已连接";
             Notice = "已连接本机客户端。自动接受可随时关闭。";
         }
         var phase = await _api.GetPhaseAsync(token);
         var currentProfile = await _api.GetCurrentProfileAsync(token);
+        bool profileIconChanged;
         if (currentProfile.Puuid != _profile!.Puuid)
         {
             ApplyMayhemSelection(false);
@@ -332,14 +342,19 @@ public sealed partial class MainViewModel : ObservableObject
             MayhemRankings.Clear();
             // 同一个客户端可能切换账号；等待旧读取结束后清除旧账号内容，避免混用身份与统计。
             await StopContentAsync();
-            SelectedPersonalMatch = null;
-            await StopPersonalDetailsAsync();
-            PersonalMatches.Clear();
-            NotifyPersonalSummary();
+            await SetConnectedProfileAsync(currentProfile);
+            profileIconChanged = true;
+            Allies.Clear();
+            Enemies.Clear();
+            SelectedPlayer = null;
+            NotifyTeamLabels();
             _rosterSignature = "";
             _refreshRequested = true;
         }
-        var profileIconChanged = ApplyProfile(currentProfile);
+        else
+        {
+            profileIconChanged = ApplyProfile(currentProfile);
+        }
         // 确认窗口有时限。先在已核对身份的连接上处理弹窗，避免等待上一阶段的资料读取收尾。
         try
         {
@@ -528,6 +543,12 @@ public sealed partial class MainViewModel : ObservableObject
         IsLoading = true;
         try
         {
+            if (refreshPersonal && _historyDatabase is not null && PersonalMatches.Count == 0)
+            {
+                var cached = await _historyDatabase.ReadHistoryAsync(_profile!, _profile!, token);
+                token.ThrowIfCancellationRequested();
+                if (cached.Count > 0) ShowPersonalHistory(cached);
+            }
             if (refreshProfileIcon) await LoadProfileIconAsync(api, _profile!, token);
             if (checkVersion)
             {
@@ -537,19 +558,27 @@ public sealed partial class MainViewModel : ObservableObject
             // 英雄名称由本地资料按 ID 映射，刷新不再额外请求客户端名称目录。
             if (refreshPersonal)
             {
-                try { Rank = await api.GetRankSummaryAsync(token); }
-                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { Rank = FriendlyError(ex); }
                 try
                 {
-                    var history = await api.GetPersonalHistoryAsync(_profile!, token);
-                    token.ThrowIfCancellationRequested();
-                    var selectedGameId = SelectedPersonalMatch?.GameId;
-                    PersonalMatches.Clear();
-                    foreach (var match in history) PersonalMatches.Add(match with { ChampionName = GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName) });
-                    NotifyPersonalSummary(selectedGameId);
-                    PersonalState = history.Count == 0 ? "暂无个人战绩。" : $"已读取 {history.Count} 局 · 全部模式 · 时间为北京时间";
+                    Rank = await api.GetRankSummaryAsync(token);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { PersonalState = FriendlyError(ex) + " 点击刷新重试。"; }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+                {
+                    Rank = FriendlyError(ex);
+                }
+                try
+                {
+                    var existing = PersonalMatches.ToArray();
+                    var history = _historyDatabase is null ? await api.GetPersonalHistoryAsync(_profile!, token)
+                        : await _historyDatabase.SyncAsync(api, _profile!, _profile!, existing, token);
+                    token.ThrowIfCancellationRequested();
+                    if (!ReferenceEquals(history, existing)) ShowPersonalHistory(history);
+                    PersonalState = _historyDatabase?.Warning ?? (history.Count == 0 ? "暂无个人战绩。" : $"已读取 {history.Count} 局 · 全部模式 · 时间为北京时间");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+                {
+                    PersonalState = FriendlyError(ex) + (PersonalCount > 0 ? $" 已保留 {PersonalCount} 局，点击刷新重试。" : " 点击刷新重试。");
+                }
             }
             foreach (var row in rows)
             {
@@ -562,14 +591,11 @@ public sealed partial class MainViewModel : ObservableObject
                     token.ThrowIfCancellationRequested();
                     row.Name = string.IsNullOrWhiteSpace(player.Name) ? "玩家" : player.Name;
                     row.Level = player.Level;
-                    var history = player.Puuid == _profile.Puuid && PersonalMatches.Count > 0 ? RecentPersonalMatches : await api.GetHistoryAsync(player, token);
-                    token.ThrowIfCancellationRequested();
-                    row.SetHistory(history);
-                    NotifyTeamLabels();
+                    await LoadPlayerHistoryAsync(api, row, player, token);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
                 {
-                    row.HistoryState = FriendlyError(ex) + " 点击刷新重试。";
+                    row.HistoryState = FriendlyError(ex) + (row.Matches.Count > 0 ? " 正在显示本地战绩。" : " 点击刷新重试。");
                 }
             }
             LastUpdated = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("HH:mm:ss");
@@ -584,7 +610,10 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Notice = "数据读取未完成：" + FriendlyError(ex) + " 点击刷新重试。";
         }
-        finally { IsLoading = false; }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     private async Task UpdateIconDatabaseAsync(LcuClient api, string version, CancellationToken token)
@@ -705,7 +734,8 @@ public sealed partial class MainViewModel : ObservableObject
         return loaded == 0 ? "等待公开战绩" : $"已读取 {loaded}/{players.Length} 人 · " + PlayerRowViewModel.Summarize(players.SelectMany(x => x.Matches));
     }
 
-    internal MatchDetailsViewModel CreateMatchDetails(MatchRecord match) => new(match, _profile, _demo);
+    internal MatchDetailsViewModel CreateMatchDetails(MatchRecord match, bool refresh = false) =>
+        new(match, _profile ?? _historyOwner, _demo, _historyDatabase, _profile is null, refresh);
 
     private void NotifyExperience()
     {
@@ -714,14 +744,19 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ProfileExperienceText));
     }
 
-    private void ReloadPersonalDetails()
+    private void RetryPersonalDetails(object? parameter)
+    {
+        if (SelectedPersonalMatch is not null) ReloadPersonalDetails(refresh: true);
+    }
+
+    private void ReloadPersonalDetails(bool refresh = false)
     {
         if (_personalDetailsStopped) return;
         var previousTask = _personalDetailsTask;
         var previousCancellation = _personalDetailsCancellation;
         var cancellation = new CancellationTokenSource();
         _personalDetailsCancellation = cancellation;
-        PersonalDetails = SelectedPersonalMatch is { } match ? CreateMatchDetails(match) : null;
+        PersonalDetails = SelectedPersonalMatch is { } match ? CreateMatchDetails(match, refresh) : null;
         // 立即切换右侧内容，旧读取的结果只能留在旧 ViewModel，不能覆盖新选择。
         _personalDetailsTask = LoadPersonalDetailsAsync(PersonalDetails, previousTask, previousCancellation, cancellation);
     }

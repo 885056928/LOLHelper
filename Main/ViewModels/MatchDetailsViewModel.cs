@@ -4,7 +4,8 @@ using Main.Assets;
 
 namespace Main.ViewModels;
 
-public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self, bool demo = false) : ObservableObject
+public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self, bool demo = false,
+    MatchHistoryDatabase? database = null, bool offline = false, bool refresh = false) : ObservableObject
 {
     #region 属性
     private bool _isLoading;
@@ -44,12 +45,15 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
             }
             else
             {
-                var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
-                if (connection is null) { State = "客户端未连接。请登录客户端后重新打开本局详情。"; return; }
-                // 每份历史详情独立拥有连接，嵌入页切换与窗口关闭都由宿主取消并等待释放。
-                using var api = new LcuClient(connection);
-                var profile = self ?? await api.GetCurrentProfileAsync(token);
-                details = await api.GetMatchDetailsAsync(match.GameId, profile, token);
+                var result = database is not null && self is not null
+                    ? await database.GetDetailsAsync(self, match.GameId, offline ? null : FetchDetailsAsync, token, refresh)
+                    : offline ? null : await FetchDetailsAsync(token);
+                if (result is null)
+                {
+                    State = database?.Warning ?? "本地尚未保存本局详情，连接客户端后可读取。";
+                    return;
+                }
+                details = result;
             }
             token.ThrowIfCancellationRequested();
             Players.Clear();
@@ -70,7 +74,22 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
         {
             State = MainViewModel.FriendlyError(ex) + " 可重新读取或重新打开本局详情重试。";
         }
-        finally { IsLoading = false; }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task<MatchDetails> FetchDetailsAsync(CancellationToken token)
+    {
+        var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
+        if (connection is null) throw new System.Net.Http.HttpRequestException("客户端未连接。");
+        // 详情窗口独立持有连接，重新核对身份，避免切换账号后把新响应写进旧账号的缓存。
+        using var api = new LcuClient(connection);
+        var current = await api.GetCurrentProfileAsync(token);
+        if (self is not null && current.Puuid != self.Puuid)
+            throw new InvalidOperationException("客户端账号已切换。");
+        return await api.GetMatchDetailsAsync(match.GameId, current, token);
     }
     #endregion
 }

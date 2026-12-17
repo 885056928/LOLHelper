@@ -1,0 +1,224 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+
+namespace LCU_API;
+
+/// <summary>按登录账号隔离历史数据。只保存解析后的战绩，不保存连接、令牌或原始客户端响应。</summary>
+public sealed class MatchHistoryDatabase(string? file = null)
+{
+    private readonly string _file = file ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "LOLHelper", "Database", "LOLHelper.db");
+    private static readonly JsonSerializerOptions Json = new() { IgnoreReadOnlyProperties = true };
+    private const int ProbeEndIndex = 4;
+    private const int RecentLimit = 15;
+    private volatile bool _initialized;
+
+    public string? Warning { get; private set; }
+
+    public Task<PlayerProfile?> ReadLastProfileAsync(CancellationToken token) =>
+        AccessAsync<PlayerProfile?>(connection =>
+        {
+            // 队伍数据通常最后写入，不能用最后一位查询过的玩家充当登录账号。
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT p.Profile FROM Players p JOIN SyncRecords s USING (Owner, Player)
+                WHERE p.Owner=p.Player ORDER BY s.CheckedAt DESC LIMIT 1
+                """;
+            return command.ExecuteScalar() is string value ? Decode<PlayerProfile>(value) : null;
+        }, null, token);
+
+    public Task<IReadOnlyList<MatchRecord>> ReadHistoryAsync(PlayerProfile owner, PlayerProfile player, CancellationToken token) =>
+        AccessAsync<IReadOnlyList<MatchRecord>>(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT Record FROM PlayerMatches WHERE Owner=$owner AND Player=$player
+                ORDER BY Started DESC, GameId DESC LIMIT $limit
+                """;
+            command.Parameters.AddWithValue("$owner", owner.Puuid);
+            command.Parameters.AddWithValue("$player", player.Puuid);
+            command.Parameters.AddWithValue("$limit", owner.Puuid == player.Puuid ? -1 : RecentLimit);
+            using var reader = command.ExecuteReader();
+            var records = new List<MatchRecord>();
+            while (reader.Read())
+            {
+                token.ThrowIfCancellationRequested();
+                records.Add(Decode<MatchRecord>(reader.GetString(0)));
+            }
+            return records;
+        }, [], token);
+
+    /// <summary>已有列表先检查最新五局。与上次记录没有交集时，按客户端原有范围补齐。</summary>
+    public async Task<IReadOnlyList<MatchRecord>> SyncAsync(LcuClient api, PlayerProfile owner, PlayerProfile player,
+        IReadOnlyList<MatchRecord> cached, CancellationToken token)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner.Puuid);
+        ArgumentException.ThrowIfNullOrWhiteSpace(player.Puuid);
+        var personal = owner.Puuid == player.Puuid;
+        IReadOnlyList<MatchRecord> incoming;
+        try
+        {
+            incoming = cached.Count > 0
+                ? await api.ReadHistoryRangeAsync(player, ProbeEndIndex, !personal, token)
+                : [];
+            if (cached.Count == 0 || incoming.Count > 0 && !incoming.Any(x => x.GameId == cached[0].GameId))
+                incoming = personal ? await api.GetPersonalHistoryAsync(player, token) : await api.GetHistoryAsync(player, token);
+            if (incoming.Any(x => x.GameId <= 0)) throw new JsonException("战绩缺少有效对局编号。");
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested && ex is LcuApiException or HttpRequestException or JsonException or OperationCanceledException)
+        {
+            await SaveHistoryAsync(owner, player, [], "failed", token);
+            throw;
+        }
+
+        var known = cached.Select(x => x.GameId).ToHashSet();
+        var added = incoming.Where(x => known.Add(x.GameId)).ToArray();
+        // 写入曾失败时，内存中的对局可能尚未落盘。恢复后用主键去重补写，避免增量检查跳过它们。
+        var pending = Warning is null ? added : added.Concat(cached).ToArray();
+        if (await SaveHistoryAsync(owner, player, pending, incoming.Count == 0 ? "empty" : "ok", token) && personal)
+            Warning = null;
+        token.ThrowIfCancellationRequested();
+        if (added.Length == 0) return cached;
+        var merged = added.Concat(cached).OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.GameId);
+        return (personal ? merged : merged.Take(RecentLimit)).ToArray();
+    }
+
+    private Task<bool> SaveHistoryAsync(PlayerProfile owner, PlayerProfile player, MatchRecord[] added, string status, CancellationToken token) =>
+        AccessAsync(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.Parameters.AddWithValue("$owner", owner.Puuid);
+            command.Parameters.AddWithValue("$player", player.Puuid);
+            command.CommandText = """
+                INSERT INTO Players VALUES ($owner,$player,$profile)
+                ON CONFLICT(Owner,Player) DO UPDATE SET Profile=excluded.Profile WHERE Profile<>excluded.Profile;
+                INSERT INTO SyncRecords VALUES ($owner,$player,$time,$status)
+                ON CONFLICT(Owner,Player) DO UPDATE SET CheckedAt=excluded.CheckedAt, Status=excluded.Status;
+                """;
+            command.Parameters.AddWithValue("$profile", JsonSerializer.Serialize(player, Json));
+            command.Parameters.AddWithValue("$time", DateTime.UtcNow.Ticks);
+            command.Parameters.AddWithValue("$status", status);
+            command.ExecuteNonQuery();
+            command.CommandText = """
+                INSERT INTO Matches VALUES ($owner,$id,$queue,$duration) ON CONFLICT DO NOTHING;
+                INSERT INTO PlayerMatches VALUES ($owner,$player,$id,$started,$record) ON CONFLICT DO NOTHING;
+                """;
+            var id = command.Parameters.Add("$id", SqliteType.Integer);
+            var queue = command.Parameters.Add("$queue", SqliteType.Integer);
+            var duration = command.Parameters.Add("$duration", SqliteType.Integer);
+            var started = command.Parameters.Add("$started", SqliteType.Integer);
+            var record = command.Parameters.Add("$record", SqliteType.Text);
+            foreach (var match in added)
+            {
+                token.ThrowIfCancellationRequested();
+                id.Value = match.GameId;
+                queue.Value = match.QueueId;
+                duration.Value = match.DurationSeconds;
+                started.Value = match.StartedAt.UtcTicks;
+                record.Value = JsonSerializer.Serialize(match, Json);
+                command.ExecuteNonQuery();
+            }
+            token.ThrowIfCancellationRequested();
+            transaction.Commit();
+            return true;
+        }, false, token);
+
+    /// <summary>离线时不提供读取委托。详情按账号保存，避免不同玩家看到相同的本人标记。</summary>
+    public async Task<MatchDetails?> GetDetailsAsync(PlayerProfile owner, long gameId,
+        Func<CancellationToken, Task<MatchDetails>>? fetch, CancellationToken token, bool refresh = false)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner.Puuid);
+        if (!refresh || fetch is null)
+        {
+            var saved = await ReadDetailsAsync(owner, gameId, token);
+            if (saved is not null || fetch is null) return saved;
+        }
+        token.ThrowIfCancellationRequested();
+        var details = await fetch(token);
+        if (details.GameId != gameId) throw new JsonException("对局编号不一致。");
+        if (details.Players.Count == 0) return details;
+        await SaveDetailsAsync(owner, details, token);
+        return details;
+    }
+
+    private Task<MatchDetails?> ReadDetailsAsync(PlayerProfile owner, long gameId, CancellationToken token) =>
+        AccessAsync<MatchDetails?>(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Data FROM MatchParticipants WHERE Owner=$owner AND GameId=$id ORDER BY Slot";
+            command.Parameters.AddWithValue("$owner", owner.Puuid);
+            command.Parameters.AddWithValue("$id", gameId);
+            using var reader = command.ExecuteReader();
+            var players = new List<MatchPlayer>();
+            while (reader.Read()) players.Add(Decode<MatchPlayer>(reader.GetString(0)));
+            return players.Count == 0 ? null : new MatchDetails(gameId, players);
+        }, null, token);
+
+    private Task SaveDetailsAsync(PlayerProfile owner, MatchDetails details, CancellationToken token) =>
+        AccessAsync(connection =>
+        {
+            // 整局一次提交，快速切换选择时不能留下半份全员详情。
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.Parameters.AddWithValue("$owner", owner.Puuid);
+            command.Parameters.AddWithValue("$id", details.GameId);
+            command.CommandText = "DELETE FROM MatchParticipants WHERE Owner=$owner AND GameId=$id";
+            command.ExecuteNonQuery();
+            command.CommandText = "INSERT INTO MatchParticipants VALUES ($owner,$id,$slot,$data)";
+            var slot = command.Parameters.Add("$slot", SqliteType.Integer);
+            var data = command.Parameters.Add("$data", SqliteType.Text);
+            for (var i = 0; i < details.Players.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                slot.Value = i;
+                data.Value = JsonSerializer.Serialize(details.Players[i], Json);
+                command.ExecuteNonQuery();
+            }
+            token.ThrowIfCancellationRequested();
+            transaction.Commit();
+            return true;
+        }, false, token);
+
+    private static T Decode<T>(string value) =>
+        JsonSerializer.Deserialize<T>(value, Json) ?? throw new JsonException("本地战绩为空。");
+
+    // SQLite 的读写是同步操作。每次独占短连接，调用方等待完成，避免磁盘等待占用 WPF 的对局监控线程。
+    private Task<T> AccessAsync<T>(Func<SqliteConnection, T> action, T fallback, CancellationToken token) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_file))!);
+                using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+                {
+                    DataSource = _file, Pooling = false, DefaultTimeout = 1
+                }.ToString());
+                connection.Open();
+                if (!_initialized)
+                {
+                    using var command = connection.CreateCommand();
+                    command.CommandText = """
+                        CREATE TABLE IF NOT EXISTS Players(Owner TEXT, Player TEXT, Profile TEXT NOT NULL, PRIMARY KEY(Owner,Player));
+                        CREATE TABLE IF NOT EXISTS Matches(Owner TEXT, GameId INTEGER, QueueId INTEGER, Duration INTEGER, PRIMARY KEY(Owner,GameId));
+                        CREATE TABLE IF NOT EXISTS PlayerMatches(Owner TEXT, Player TEXT, GameId INTEGER, Started INTEGER, Record TEXT NOT NULL, PRIMARY KEY(Owner,Player,GameId));
+                        CREATE INDEX IF NOT EXISTS HistoryOrder ON PlayerMatches(Owner,Player,Started DESC,GameId DESC);
+                        CREATE TABLE IF NOT EXISTS MatchParticipants(Owner TEXT, GameId INTEGER, Slot INTEGER, Data TEXT NOT NULL, PRIMARY KEY(Owner,GameId,Slot));
+                        CREATE TABLE IF NOT EXISTS SyncRecords(Owner TEXT, Player TEXT, CheckedAt INTEGER, Status TEXT, PRIMARY KEY(Owner,Player));
+                        """;
+                    command.ExecuteNonQuery();
+                    _initialized = true;
+                }
+                token.ThrowIfCancellationRequested();
+                return action(connection);
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or JsonException)
+            {
+                // 本地存储不可用时仍允许在线读取；不能为了恢复而删除已有战绩。
+                Warning = $"本地战绩库读写失败（{ex.GetType().Name}），部分数据可能未保存。";
+                return fallback;
+            }
+        }, token);
+}
