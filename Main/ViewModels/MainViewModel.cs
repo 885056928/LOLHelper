@@ -26,6 +26,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     #region 属性
     private const int PersonalPageSize = 10;
+    private static readonly TimeSpan MonitorInterval = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan ReadyCheckInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan VersionCheckInterval = TimeSpan.FromDays(1);
     private int _personalPage;
     private bool _updatingPersonalPage;
@@ -244,13 +246,19 @@ public sealed partial class MainViewModel : ObservableObject
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1500));
+        using var timer = new PeriodicTimer(MonitorInterval);
         try
         {
             do
             {
-                try { await RefreshControlAsync(cancellationToken); }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
+                try
+                {
+                    await RefreshControlAsync(cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
                 catch (Exception ex)
                 {
                     _autoMatchmaking.CancelCountdown();
@@ -275,6 +283,9 @@ public sealed partial class MainViewModel : ObservableObject
                     ConnectionStatus = "连接不可用";
                     Notice = FriendlyError(ex) + " 程序会检查客户端并重新连接。";
                 }
+                // 只在排队和确认阶段缩短同一串行监控的间隔，减少错过两轮之间短暂状态的机会。
+                var interval = AutoAcceptEnabled && _phase is ("Matchmaking" or "ReadyCheck") ? ReadyCheckInterval : MonitorInterval;
+                if (timer.Period != interval) timer.Period = interval;
             } while (await timer.WaitForNextTickAsync(cancellationToken));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -329,6 +340,18 @@ public sealed partial class MainViewModel : ObservableObject
             _refreshRequested = true;
         }
         var profileIconChanged = ApplyProfile(currentProfile);
+        // 确认窗口有时限。先在已核对身份的连接上处理弹窗，避免等待上一阶段的资料读取收尾。
+        try
+        {
+            var accepted = await _api.CheckAndAcceptAsync(() => AutoAcceptEnabled && !_demo, phase, token);
+            if (!string.IsNullOrWhiteSpace(accepted)) Notice = accepted;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            Notice = _acceptance.AwaitingConfirmation
+                ? "自动接受未确认：" + FriendlyError(ex) + " 本轮不重复提交，请在客户端确认。"
+                : "读取对局确认失败：" + FriendlyError(ex) + " 将继续检查。";
+        }
         var phaseChanged = phase != _phase;
         if (phaseChanged)
         {
@@ -336,16 +359,6 @@ public sealed partial class MainViewModel : ObservableObject
             await StopMayhemRankingsAsync();
             await StopContentAsync();
             ApplyGamePhase(phase);
-        }
-        try
-        {
-            var accepted = await _api.CheckAndAcceptAsync(() => AutoAcceptEnabled, phase, token);
-            if (!string.IsNullOrWhiteSpace(accepted)) Notice = accepted;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
-        {
-            // 接受结果不确定时保持监控生命周期的标记，重连也不重发，直到观察到确认阶段结束。
-            Notice = "自动接受未确认：" + FriendlyError(ex) + " 本次不重复提交，可在游戏客户端确认。";
         }
         var honor = new AutoHonorResult("", true);
         try
@@ -423,6 +436,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     internal bool ApplyProfile(PlayerProfile profile)
     {
+        _acceptance.BindAccount(profile.Puuid);
         _autoMatchmaking.BindAccount(profile.Puuid);
         _autoHonor.BindAccount(profile.Puuid);
         _personalDetailsStopped = false;

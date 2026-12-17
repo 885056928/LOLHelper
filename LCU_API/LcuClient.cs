@@ -14,7 +14,33 @@ public sealed class LcuApiException(HttpStatusCode statusCode, string operation)
 /// <summary>接受状态由监控生命周期持有，重建 HTTP 连接时继续保留不确定的写入结果。</summary>
 public sealed class ReadyCheckAcceptanceState
 {
+    private string _account = "";
     internal bool Attempted { get; set; }
+
+    /// <summary>写入结果不确定时由界面提醒手动确认，读取失败则保留下一轮检查。</summary>
+    public bool AwaitingConfirmation => Attempted && !Accepted;
+    internal bool RetryUsed { get; set; }
+    internal bool Accepted { get; set; }
+
+    /// <summary>同账号重连保留去重状态，切换到另一已知账号才清除。</summary>
+    public void BindAccount(string puuid)
+    {
+        if (string.IsNullOrWhiteSpace(puuid) || _account == puuid) return;
+        if (_account.Length > 0) Reset();
+        _account = puuid;
+    }
+
+    internal void Reset()
+    {
+        Attempted = RetryUsed = Accepted = false;
+    }
+
+    internal void ObservePhase(string phase)
+    {
+        // 断线时短暂的 None 不能证明上一轮结束。
+        if (phase is "Matchmaking" or "Lobby" or "ChampSelect" or "GameStart" or "InProgress" or "Reconnect" or "EndOfGame")
+            Reset();
+    }
 }
 
 public sealed partial class LcuClient : IDisposable
@@ -176,21 +202,63 @@ public sealed partial class LcuClient : IDisposable
             index, 0, "", LcuJson.Text(x, "riotId"), 0, string.IsNullOrWhiteSpace(LcuJson.Text(x, "riotId")))).ToArray();
     }
 
+    /// <summary>每次轮询读取确认状态，发送前复核阶段、本人响应与开关。</summary>
     public async Task<string> CheckAndAcceptAsync(Func<bool> isEnabled, string phase, CancellationToken cancellationToken = default)
     {
-        if (phase != "ReadyCheck") { _acceptance.Attempted = false; return ""; }
-        if (!isEnabled() || _acceptance.Attempted) return "";
-        var ready = await ReadAsync("/lol-matchmaking/v1/ready-check", "读取对局确认", cancellationToken, allowMissing: true);
-        if (ready is null || LcuJson.Text(ready.Value, "state") != "InProgress" || LcuJson.Text(ready.Value, "playerResponse") != "None") return "";
-        if (await GetPhaseAsync(cancellationToken) != "ReadyCheck") return "";
-        // 等待读取期间用户可能关闭开关；发送前再次读取，不能使用进入方法时的快照。
+        _acceptance.ObservePhase(phase);
+        if (phase != "ReadyCheck" || !isEnabled()) return "";
+
+        // 两轮弹窗之间可能没有采到 Matchmaking。即使已发送也继续观察，不能靠一次写入锁住所有后续弹窗。
+        var current = await ReadReadyResponseAsync(cancellationToken);
+        if (current != "None") return ReadyResponseMessage(current);
+        if (_acceptance.AwaitingConfirmation) return "自动接受尚未确认，请在客户端查看，本轮不重复提交。";
+
+        var latestPhase = await GetPhaseAsync(cancellationToken);
+        _acceptance.ObservePhase(latestPhase);
+        if (latestPhase != "ReadyCheck" || !isEnabled()) return "";
+        // 复核期间可能已经手动接受或拒绝；新一轮未响应也必须连续两次读到，避免单次回退误触发。
+        var latest = await ReadReadyResponseAsync(cancellationToken);
         if (!isEnabled()) return "";
+        if (latest != "None") return ReadyResponseMessage(latest);
         cancellationToken.ThrowIfCancellationRequested();
-        // 先记录已尝试；超时可能已到达服务器，不在同一确认轮次盲目重发。
+        if (_acceptance.Accepted) _acceptance.Reset();
+
+        // 先标记尝试，网络中断、超时和服务端错误均可能已生效，不能按未提交处理。
         _acceptance.Attempted = true;
         using var response = await _client.PostAsync("/lol-matchmaking/v1/ready-check/accept", null, cancellationToken);
-        if (!response.IsSuccessStatusCode) throw new LcuApiException(response.StatusCode, "自动接受对局");
-        return "已自动接受对局";
+        if (response.IsSuccessStatusCode) return "已提交自动接受，等待客户端确认。";
+        if (!_acceptance.RetryUsed && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict)
+        {
+            // 只在下一轮监控重新满足全部条件后补试一次，不在当前调用里连续写入。
+            _acceptance.RetryUsed = true;
+            _acceptance.Attempted = false;
+            return $"自动接受被拒绝（HTTP {(int)response.StatusCode}），将复核后重试一次。";
+        }
+        throw new LcuApiException(response.StatusCode, "自动接受对局");
+    }
+
+    private static string ReadyResponseMessage(string response) => response switch
+    {
+        "Accepted" => "客户端已确认接受对局。",
+        "Declined" => "本次对局已拒绝。",
+        "Ended" => "本轮对局确认已结束。",
+        _ => "自动接受：等待客户端提供确认状态。"
+    };
+
+    private async Task<string> ReadReadyResponseAsync(CancellationToken token)
+    {
+        var ready = await ReadAsync("/lol-matchmaking/v1/ready-check", "读取对局确认", token, allowMissing: true);
+        if (ready is null) return "";
+        var state = LcuJson.Text(ready.Value, "state");
+        if (state is "StrangerNotReady" or "PartyNotReady" or "EveryoneReady")
+        {
+            _acceptance.Reset();
+            return "Ended";
+        }
+        if (state != "InProgress") return "";
+        var response = LcuJson.Text(ready.Value, "playerResponse");
+        if (response == "Accepted") _acceptance.Accepted = true;
+        return response;
     }
 
     public void Dispose()

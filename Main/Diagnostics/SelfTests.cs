@@ -174,8 +174,14 @@ internal static class SelfTests
         await api.CheckAndAcceptAsync(() => true, "Lobby");
         handler.FailPost = true;
         var writeFailed = false;
-        try { await api.CheckAndAcceptAsync(() => true, "ReadyCheck"); }
-        catch (HttpRequestException) { writeFailed = true; }
+        try
+        {
+            await api.CheckAndAcceptAsync(() => true, "ReadyCheck");
+        }
+        catch (HttpRequestException)
+        {
+            writeFailed = true;
+        }
         await api.CheckAndAcceptAsync(() => true, "ReadyCheck");
         Equal(writeFailed, true, "不确定的接受响应不能伪报成功");
         Equal(handler.PostCount, 3, "接受响应丢失后不盲目重试");
@@ -189,6 +195,8 @@ internal static class SelfTests
         using var reconnectApi = new LcuClient(new HttpClient(reconnectHandler) { BaseAddress = new Uri("https://127.0.0.1:12345") }, acceptance);
         await reconnectApi.CheckAndAcceptAsync(() => true, "ReadyCheck");
         Equal(reconnectHandler.PostCount, 0, "同一确认轮次重连后不重复未知结果的写入");
+        await CheckReadyCheckRecoveryAsync();
+        await CheckReadyCheckPriorityAsync();
         using var idOnlyRoster = JsonDocument.Parse("""{"gameData":{"teamOne":[{"summonerId":9}],"teamTwo":[{"summonerId":8}]}}""");
         Equal(LcuJson.ParseRoster(idOnlyRoster.RootElement, "GameStart", "self", 8)[1].Team, "队友", "仅有召唤师 ID 时仍能识别红方本人");
         Equal(LcuJson.ParseRoster(idOnlyRoster.RootElement, "GameStart", "missing", 100)[1].Team, "红方", "未知本人队伍时不猜测归属");
@@ -362,7 +370,7 @@ internal static class SelfTests
         model.ApplyGamePhase("None");
         mainWindow.Hide();
         // 主窗口正常关闭会退出整个应用；自检在报告写入后由 App 统一退出。
-        return "PASS: 最小窗口概览/最近五局和胜负带跨页定位/离线分类入口/资料说明滚动复位；强化悬停多标题/同名与临近提示/同槽歧义/单槽刷新待识别/新评级替换/锚点稳定/标签对象容器复用/旧前台事件与切屏清理；选定英雄保持排行/英雄置顶保留名次/推荐在前其他完整保留/换英雄撤旧/版本与旧响应拒绝/失败状态结束/英雄每日缓存与目录升级；游戏内强化评级分词/完整三卡/名称包含/缺失隐藏/未知梯队/点击穿透/开关双向绑定/快速重开/取消退出/辅助脚本发布；海克斯排行模式/本人选择状态/退出关闭/每日缓存和版本变化/取消及失败保留/结构解析/搜索分页/窄窗/锚点最小化恢复/手动关闭本轮抑制与下轮恢复；版本资料库首次/相同版本跳过/新版本重建/图片回退/失败取消不提交/损坏修复/跨实例热刷新/路径边界/公网认证隔离；游戏版本接口/简短及完整版本/界面绑定/刷新/非法响应与404/取消及旧连接保护/断连清空/演示；自动点赞默认开启/演示关闭/双向绑定/好友优先/名额及手动点赞去重/目标过滤/阶段与账号复核/名单延迟/三十秒预算/未知响应重连去重/整单提交后才自动返回；对局分析双排卡片/六局独立分页/未知胜负与连续胜负/默认六局完整显示/最小窗口布局；自动开始默认关闭/界面双向绑定/十秒计时/队伍就绪与房主权限/账号与阶段复核/关闭再开启及取消/房间变更/匹配限制/明确拒绝后条件恢复/未知写入重连与阶段队列变化去重；等级经验解析/缺失/零值/升级边界；个人页左右分栏/真实选择绑定/左右同局/快速切换/停止/重试/清空/刷新保留；账号头像与最近英雄独立、无战绩/零 ID、头像和账号变更、缺失/失败/损坏、取消及过期响应保护；战绩归属、最近15局排序与全部模式、补刀、胜负、匿名保护、红方归属、自动接受开关即时关闭/阶段/去重/重连；本人装备/技能/符文解析、历史全员详情/身份顺序/队伍/缺失字段/重复编号；标题栏置顶/取消置顶/最大化/还原；选人独立分析窗口进入/退出/断连/去重/手动重开/共享数据；本地图标 ID 映射、效果说明及悬停绑定、详情选择更新、分类搜索、分页和缺图处理。";
+        return "PASS: 连续确认弹窗/临时拒绝有界重试/手动拒绝保护/账号隔离/优先接受与未知写入去重；最小窗口概览/最近五局和胜负带跨页定位/离线分类入口/资料说明滚动复位；强化悬停多标题/同名与临近提示/同槽歧义/单槽刷新待识别/新评级替换/锚点稳定/标签对象容器复用/旧前台事件与切屏清理；选定英雄保持排行/英雄置顶保留名次/推荐在前其他完整保留/换英雄撤旧/版本与旧响应拒绝/失败状态结束/英雄每日缓存与目录升级；游戏内强化评级分词/完整三卡/名称包含/缺失隐藏/未知梯队/点击穿透/开关双向绑定/快速重开/取消退出/辅助脚本发布；海克斯排行模式/本人选择状态/退出关闭/每日缓存和版本变化/取消及失败保留/结构解析/搜索分页/窄窗/锚点最小化恢复/手动关闭本轮抑制与下轮恢复；版本资料库首次/相同版本跳过/新版本重建/图片回退/失败取消不提交/损坏修复/跨实例热刷新/路径边界/公网认证隔离；游戏版本接口/简短及完整版本/界面绑定/刷新/非法响应与404/取消及旧连接保护/断连清空/演示；自动点赞默认开启/演示关闭/双向绑定/好友优先/名额及手动点赞去重/目标过滤/阶段与账号复核/名单延迟/三十秒预算/未知响应重连去重/整单提交后才自动返回；对局分析双排卡片/六局独立分页/未知胜负与连续胜负/默认六局完整显示/最小窗口布局；自动开始默认关闭/界面双向绑定/十秒计时/队伍就绪与房主权限/账号与阶段复核/关闭再开启及取消/房间变更/匹配限制/明确拒绝后条件恢复/未知写入重连与阶段队列变化去重；等级经验解析/缺失/零值/升级边界；个人页左右分栏/真实选择绑定/左右同局/快速切换/停止/重试/清空/刷新保留；账号头像与最近英雄独立、无战绩/零 ID、头像和账号变更、缺失/失败/损坏、取消及过期响应保护；战绩归属、最近15局排序与全部模式、补刀、胜负、匿名保护、红方归属、自动接受开关即时关闭/阶段/去重/重连；本人装备/技能/符文解析、历史全员详情/身份顺序/队伍/缺失字段/重复编号；标题栏置顶/取消置顶/最大化/还原；选人独立分析窗口进入/退出/断连/去重/手动重开/共享数据；本地图标 ID 映射、效果说明及悬停绑定、详情选择更新、分类搜索、分页和缺图处理。";
     }
 
     internal static void Equal<T>(T actual, T expected, string name)
@@ -397,24 +405,153 @@ internal static class SelfTests
         }
     }
 
+    private static async Task CheckReadyCheckRecoveryAsync()
+    {
+        var acceptance = new ReadyCheckAcceptanceState();
+        acceptance.BindAccount("account-a");
+        using var handler = new ReadyCheckHandler();
+        using var api = new LcuClient(new HttpClient(handler) { BaseAddress = new Uri("https://127.0.0.1:12345") }, acceptance);
+        Task<string> Poll() => api.CheckAndAcceptAsync(() => true, "ReadyCheck");
+        await Poll();
+        // 他人未确认后很快再次匹配，两次轮询看到的游戏阶段可能始终是 ReadyCheck。
+        handler.State = "StrangerNotReady";
+        await Poll();
+        handler.State = "InProgress";
+        await Poll();
+        Equal(handler.PostCount, 2, "观察到上一轮结束后可接受新弹窗");
+        handler.PlayerResponse = "Accepted";
+        Equal((await Poll()).Contains("已确认接受"), true, "确认成功后更新状态");
+        handler.ReadStatus = HttpStatusCode.NotFound;
+        Equal((await Poll()).Contains("已确认接受"), false, "状态暂缺不复用上一轮确认提示");
+        handler.ReadStatus = HttpStatusCode.OK;
+        handler.PlayerResponse = "None";
+        await Poll();
+        await Poll();
+        Equal(handler.PostCount, 3, "已确认后新的未响应弹窗只提交一次");
+
+        await api.CheckAndAcceptAsync(() => true, "Matchmaking");
+        handler.PhaseRead = () => handler.PlayerResponse = "Declined";
+        await Poll();
+        Equal(handler.PostCount, 3, "复核期间手动拒绝不能覆盖");
+        handler.PhaseRead = null;
+        handler.PlayerResponse = "None";
+        handler.Phase = "Lobby";
+        await Poll();
+        Equal(handler.PostCount, 3, "阶段已切换不得发送");
+        handler.Phase = "ReadyCheck";
+        handler.ReadStatus = HttpStatusCode.NotFound;
+        await Poll();
+        Equal(handler.PostCount, 3, "确认数据未就绪不提交");
+        handler.ReadStatus = HttpStatusCode.OK;
+        await Poll();
+        Equal(handler.PostCount, 4, "确认数据恢复后接受");
+        handler.ReadStatus = HttpStatusCode.Conflict;
+        await Poll();
+        handler.ReadStatus = HttpStatusCode.OK;
+        await Poll();
+        Equal(handler.PostCount, 4, "读取短暂失败不解除已提交标记");
+
+        foreach (var status in new[] { HttpStatusCode.Conflict, HttpStatusCode.NotFound, HttpStatusCode.InternalServerError, HttpStatusCode.RequestTimeout })
+        {
+            await api.CheckAndAcceptAsync(() => true, "Matchmaking");
+            var before = handler.PostCount;
+            handler.PostStatus = status;
+            for (var i = 0; i < 3; i++)
+            {
+                try
+                {
+                    var message = await Poll();
+                    Equal(message.Contains("已自动接受"), false, "失败不显示已接受");
+                }
+                catch (LcuApiException ex)
+                {
+                    Equal(ex.StatusCode, status, "保留拒绝状态");
+                }
+            }
+            var expected = status is HttpStatusCode.Conflict or HttpStatusCode.NotFound ? 2 : 1;
+            Equal(handler.PostCount - before, expected, "仅明确的临时拒绝允许一次复核重试");
+        }
+        await api.CheckAndAcceptAsync(() => true, "None");
+        handler.PostStatus = HttpStatusCode.NoContent;
+        var previous = handler.PostCount;
+        await Poll();
+        Equal(handler.PostCount, previous, "临时空阶段不解除超时去重");
+        await api.CheckAndAcceptAsync(() => true, "Matchmaking");
+        handler.PostStatus = HttpStatusCode.Conflict;
+        var result = await Poll();
+        Equal(result.Contains("重试"), true, "明确拒绝告知复核重试");
+        handler.PostStatus = HttpStatusCode.NoContent;
+        await Poll();
+        await Poll();
+        Equal(handler.PostCount - previous, 2, "临时拒绝恢复后只再发送一次");
+        acceptance.BindAccount("account-a");
+        await Poll();
+        Equal(handler.PostCount - previous, 2, "同账号重连保留提交状态");
+        acceptance.BindAccount("account-b");
+        await Poll();
+        Equal(handler.PostCount - previous, 3, "切换账号不继承之前的提交状态");
+    }
+
+    private static async Task CheckReadyCheckPriorityAsync()
+    {
+        var model = new MainViewModel();
+        model.ApplyProfile(new PlayerProfile(8, "self", "测试", 1, 0));
+        model.ApplyGamePhase("Matchmaking");
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var type = typeof(MainViewModel);
+        var acceptance = (ReadyCheckAcceptanceState)type.GetField("_acceptance", flags)!.GetValue(model)!;
+        using var handler = new ReadyCheckHandler();
+        using var api = new LcuClient(new HttpClient(handler) { BaseAddress = new Uri("https://127.0.0.1:12345") }, acceptance);
+        type.GetField("_api", flags)!.SetValue(model, api);
+        // 模拟上一阶段内容任务正在收尾，用真实完成信号检验接受请求与清理的先后顺序。
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        type.GetField("_contentTask", flags)!.SetValue(model, held.Task);
+        var refresh = (Task)type.GetMethod("RefreshControlAsync", flags)!.Invoke(model, [CancellationToken.None])!;
+        try
+        {
+            await handler.Submitted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Equal(refresh.IsCompleted, false, "旧任务未结束时已优先提交接受请求");
+        }
+        finally
+        {
+            held.TrySetResult();
+            await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+            await ((Task)type.GetMethod("StopContentAsync", flags)!.Invoke(model, null)!).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        Equal(handler.PostCount, 1, "主监控本轮仅接受一次");
+    }
+
     private sealed class ReadyCheckHandler : HttpMessageHandler
     {
         public int PostCount { get; private set; }
         public string PlayerResponse { get; set; } = "None";
+        public string State { get; set; } = "InProgress";
+        public string Phase { get; set; } = "ReadyCheck";
+        public HttpStatusCode ReadStatus { get; set; } = HttpStatusCode.OK;
+        public HttpStatusCode PostStatus { get; set; } = HttpStatusCode.NoContent;
         public bool FailPost { get; set; }
         public Action? PhaseRead { get; set; }
+        public TaskCompletionSource Submitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.Method == HttpMethod.Post)
             {
                 Equal(request.RequestUri!.AbsolutePath, "/lol-matchmaking/v1/ready-check/accept", "接受接口地址");
                 PostCount++;
+                Submitted.TrySetResult();
                 if (FailPost) throw new HttpRequestException("受控测试：接受响应丢失");
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+                return Task.FromResult(new HttpResponseMessage(PostStatus));
             }
-            if (request.RequestUri!.AbsolutePath == "/lol-gameflow/v1/gameflow-phase") PhaseRead?.Invoke();
-            var body = request.RequestUri!.AbsolutePath == "/lol-gameflow/v1/gameflow-phase" ? "\"ReadyCheck\"" :
-                "{\"state\":\"InProgress\",\"playerResponse\":\"" + PlayerResponse + "\"}";
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/lol-summoner/v1/current-summoner")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"puuid":"self","summonerId":8}""") });
+            var phaseRead = path == "/lol-gameflow/v1/gameflow-phase";
+            if (!phaseRead && path != "/lol-matchmaking/v1/ready-check")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            if (phaseRead) PhaseRead?.Invoke();
+            else if (ReadStatus != HttpStatusCode.OK) return Task.FromResult(new HttpResponseMessage(ReadStatus));
+            var body = phaseRead ? JsonSerializer.Serialize(Phase) :
+                JsonSerializer.Serialize(new { state = State, playerResponse = PlayerResponse });
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }
