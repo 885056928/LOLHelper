@@ -1,27 +1,29 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework" xmlns:views="clr-namespace:Main.Views">
-  <!-- 配色与图标字体沿用 LOLHelper；业务数据、窗口生命周期继续使用本项目实现。 -->
-  <SolidColorBrush x:Key="BackgroundBrush" Color="#2B292C" />
-  <SolidColorBrush x:Key="SurfaceBrush" Color="#1F1F1F" />
-  <SolidColorBrush x:Key="BorderBrush" Color="#555258" />
-  <SolidColorBrush x:Key="PrimaryBrush" Color="#47A287" />
-  <SolidColorBrush x:Key="TextBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="MutedBrush" Color="#C2BDC5" />
-  <SolidColorBrush x:Key="SuccessBrush" Color="#90EE90" />
-  <SolidColorBrush x:Key="DangerBrush" Color="#FF8282" />
-  <SolidColorBrush x:Key="WarningBrush" Color="#E8C98F" />
-  <!-- 历史战绩按参考图使用红色败方、青色胜方；不改变其他界面的胜负色。 -->
-  <SolidColorBrush x:Key="MatchVictoryBrush" Color="#36C3CF" />
-  <SolidColorBrush x:Key="MatchDefeatBrush" Color="#E56268" />
-  <SolidColorBrush x:Key="MatchVictoryBackgroundBrush" Color="#263634" />
-  <SolidColorBrush x:Key="MatchDefeatBackgroundBrush" Color="#38272B" />
-  <!-- 对局分析按参考图使用深色玩家卡片和蓝胜红负，不改变个人战绩详情的配色。 -->
-  <SolidColorBrush x:Key="AnalysisBackgroundBrush" Color="#101317" />
-  <SolidColorBrush x:Key="AnalysisSurfaceBrush" Color="#171A1D" />
-  <SolidColorBrush x:Key="AnalysisBorderBrush" Color="#34373B" />
-  <SolidColorBrush x:Key="AnalysisWinBrush" Color="#4AA7FF" />
-  <SolidColorBrush x:Key="AnalysisWinBackgroundBrush" Color="#203443" />
-  <SolidColorBrush x:Key="AnalysisLossBackgroundBrush" Color="#402B30" />
-  <SolidColorBrush x:Key="AnalysisOpponentBrush" Color="#748DFF" />
+  <!-- 主窗、战绩、独立分析和选人榜共用颜色，胜负另外保留文字。 -->
+  <SolidColorBrush x:Key="BackgroundBrush" Color="#0B121D" />
+  <SolidColorBrush x:Key="SurfaceBrush" Color="#111D2B" />
+  <SolidColorBrush x:Key="BorderBrush" Color="#283B4C" />
+  <SolidColorBrush x:Key="PrimaryBrush" Color="#4ADBC4" />
+  <SolidColorBrush x:Key="TextBrush" Color="#EDF5FC" />
+  <SolidColorBrush x:Key="MutedBrush" Color="#A0B3C6" />
+  <SolidColorBrush x:Key="SuccessBrush" Color="#58E0C1" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#FF8493" />
+  <SolidColorBrush x:Key="WarningBrush" Color="#EDCB88" />
+  <SolidColorBrush x:Key="MatchVictoryBrush" Color="#4ADBC4" />
+  <SolidColorBrush x:Key="MatchDefeatBrush" Color="#FF8493" />
+  <SolidColorBrush x:Key="MatchVictoryBackgroundBrush" Color="#142F34" />
+  <SolidColorBrush x:Key="MatchDefeatBackgroundBrush" Color="#30202C" />
+  <SolidColorBrush x:Key="AnalysisBackgroundBrush" Color="#0B121D" />
+  <SolidColorBrush x:Key="AnalysisSurfaceBrush" Color="#111D2B" />
+  <SolidColorBrush x:Key="AnalysisBorderBrush" Color="#283B4C" />
+  <SolidColorBrush x:Key="AnalysisWinBrush" Color="#62B7FF" />
+  <SolidColorBrush x:Key="AnalysisWinBackgroundBrush" Color="#18354C" />
+  <SolidColorBrush x:Key="AnalysisLossBackgroundBrush" Color="#3B2331" />
+  <SolidColorBrush x:Key="AnalysisOpponentBrush" Color="#879DFF" />
+  <SolidColorBrush x:Key="SelectedBrush" Color="#173B42" />
+  <SolidColorBrush x:Key="HoverBrush" Color="#1B3042" />
+  <SolidColorBrush x:Key="SidebarBrush" Color="#0E1926" />
+  <SolidColorBrush x:Key="SwitchOffBrush" Color="#45596C" />
   <FontFamily x:Key="NavigationIconFont">pack://application:,,,/Main;component/Assets/Fonts/#iconfont</FontFamily>
   <Style TargetType="Window">
     <Setter Property="Icon" Value="pack://application:,,,/Main;component/Assets/AppIcon/app.ico" />
@@ -45,7 +47,7 @@
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style x:Key="Caption" TargetType="TextBlock">
+  <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
     <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -95,18 +97,62 @@
     </Setter>
   </Style>
   <Style x:Key="NavigationButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="Width" Value="50" /><Setter Property="Height" Value="50" />
-    <Setter Property="Padding" Value="0" /><Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
-    <Setter Property="FontFamily" Value="{StaticResource NavigationIconFont}" /><Setter Property="FontSize" Value="28" />
-    <Setter Property="Margin" Value="0,0,0,10" />
-    <Style.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderThickness" Value="2" /></Trigger></Style.Triggers>
+    <Setter Property="Height" Value="46" />
+    <Setter Property="Margin" Value="0,0,0,5" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="ContentTemplate">
+      <Setter.Value>
+        <DataTemplate>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" FontFamily="{StaticResource NavigationIconFont}" FontSize="20" Width="32" />
+            <TextBlock Text="{Binding}" FontSize="15" FontWeight="SemiBold" />
+          </StackPanel>
+        </DataTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource HoverBrush}" /></Trigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="AssistantSwitch" TargetType="CheckBox">
+    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Border x:Name="Frame" Background="Transparent" CornerRadius="6" Padding="8,0" BorderThickness="1" BorderBrush="Transparent">
+            <DockPanel>
+              <Border DockPanel.Dock="Right" x:Name="Track" Background="{StaticResource SwitchOffBrush}" CornerRadius="10" Width="34" Height="19">
+                <Ellipse x:Name="Thumb" Fill="{StaticResource TextBrush}" Width="13" Height="13" HorizontalAlignment="Left" Margin="3,0" />
+              </Border>
+              <ContentPresenter VerticalAlignment="Center" />
+            </DockPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Track" Property="Background" Value="{StaticResource PrimaryBrush}" />
+              <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+              <Setter TargetName="Thumb" Property="Fill" Value="{StaticResource BackgroundBrush}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{StaticResource HoverBrush}" /></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource PrimaryBrush}" /></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
   <Style x:Key="WindowControlButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Width" Value="42" /><Setter Property="Height" Value="32" />
     <Setter Property="Padding" Value="0" /><Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     <Setter Property="FontFamily" Value="{StaticResource NavigationIconFont}" /><Setter Property="FontSize" Value="18" />
     <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
   </Style>
@@ -171,7 +217,7 @@
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{StaticResource BorderBrush}" /></Trigger></Style.Triggers>
   </Style>
-  <Style x:Key="ResultText" TargetType="TextBlock">
+  <Style x:Key="ResultText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
     <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Style.Triggers>
@@ -180,17 +226,26 @@
     </Style.Triggers>
   </Style>
   <DataTemplate x:Key="WinLossStripItem">
-    <Border Height="19" Margin="0,0,2,0" CornerRadius="2" ToolTip="{Binding Kda}">
-      <Border.Style>
-        <Style TargetType="Border">
-          <Setter Property="Background" Value="{StaticResource BorderBrush}" />
+    <Button Height="32" Margin="0,0,4,0" Padding="0" Command="{Binding DataContext.OpenRecentMatchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+            AutomationProperties.Name="{Binding StartedAtText, StringFormat=查看 {0} 对局}">
+      <Button.ToolTip>
+        <ToolTip Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" Padding="12" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+          <StackPanel>
+            <TextBlock Text="{Binding ChampionName}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding StartedAtText}" Style="{StaticResource Caption}" Margin="0,4" />
+            <TextBlock Text="{Binding Kda}" FontFamily="Consolas" />
+          </StackPanel>
+        </ToolTip>
+      </Button.ToolTip>
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
           <Style.Triggers>
-            <DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Background" Value="{StaticResource SuccessBrush}" /></DataTrigger>
-            <DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Background" Value="{StaticResource DangerBrush}" /></DataTrigger>
+            <DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Background" Value="{StaticResource MatchVictoryBackgroundBrush}" /></DataTrigger>
+            <DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Background" Value="{StaticResource MatchDefeatBackgroundBrush}" /></DataTrigger>
           </Style.Triggers>
         </Style>
-      </Border.Style>
-      <TextBlock Text="{Binding Result}" Foreground="{StaticResource BackgroundBrush}" FontSize="9" HorizontalAlignment="Center" />
-    </Border>
+      </Button.Style>
+      <TextBlock Text="{Binding Result}" Style="{StaticResource ResultText}" FontSize="12" />
+    </Button>
   </DataTemplate>
 </ResourceDictionary>

@@ -123,6 +123,71 @@ internal static class PersonalPageTests
         SelfTests.Equal(ReferenceEquals(model.PersonalDetails, stoppedDetails), true, "停止后不再启动新的读取");
         await CheckPaginationAsync();
         await CheckFullLayoutAsync();
+        await CheckOverviewAsync();
+    }
+
+    private static async Task CheckOverviewAsync()
+    {
+        var model = new MainViewModel();
+        var window = new MainWindow(model, demo: true) { Opacity = 0, Width = 1000, Height = 680 };
+        window.Show();
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        var shortcut = (Button)window.FindName("ItemShortcut");
+        SelfTests.Equal(shortcut.IsVisible, true, "无战绩时显示离线资料入口");
+        model.IconLibrary.SearchTerm = "安妮";
+        shortcut.Command.Execute(shortcut.CommandParameter);
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        var library = (Views.IconLibraryView)window.FindName("Library");
+        var categories = (ListBox)library.FindName("Categories");
+        SelfTests.Equal(model.SelectedPage, 3, "离线装备入口打开图标页");
+        SelfTests.Equal(categories.SelectedValue, "items", "快捷入口同步选中资料分类");
+        SelfTests.Equal(model.IconLibrary.SearchTerm, "", "清除上一分类的搜索限制");
+        categories.SelectedValue = "champions";
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(model.IconLibrary.Category, "champions", "分类按钮双向切换");
+        var description = (ScrollViewer)library.FindName("Description");
+        description.ScrollToEnd();
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(description.VerticalOffset > 0, true, "长说明允许滚动");
+        ((ListBox)library.FindName("IconList")).SelectedIndex = 1;
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(description.VerticalOffset, 0d, "切换条目后回到说明开头");
+
+        model.LoadDemo("Lobby");
+        model.NavigateCommand.Execute("0");
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        SelfTests.Equal(shortcut.IsVisible, false, "有战绩时切换为近期表现");
+        var strip = (ItemsControl)window.FindName("RecentStrip");
+        var latest = (ItemsControl)window.FindName("LatestList");
+        var buttons = Descendants(strip).OfType<Button>().ToArray();
+        var rows = Descendants(latest).OfType<Button>().ToArray();
+        SelfTests.Equal(buttons.Length, 15, "每局对应一个可点击胜负格");
+        SelfTests.Equal(rows.Length, 5, "概览最近五局");
+        SelfTests.Equal(model.PersonalKda, model.Allies[0].KdaText, "主页和分析使用同一KDA口径");
+        foreach (var control in buttons.Concat(rows).Concat<FrameworkElement>(Descendants(window).OfType<CheckBox>().Where(x => x.IsVisible)))
+        {
+            var bounds = control.TransformToAncestor(window).TransformBounds(new Rect(control.RenderSize));
+            SelfTests.Equal(bounds.Right <= window.ActualWidth && bounds.Bottom <= window.ActualHeight - 32, true, "最小窗口下快捷开关和近期对局完整可见");
+        }
+        // 直接执行实际控件绑定，验证第二页与第一页来回跳转后的列表和全员详情同步。
+        foreach (var (button, index) in new[] { (buttons[14], 14), (rows[2], 2) })
+        {
+            button.Command.Execute(button.CommandParameter);
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            await DetailsTask(model).WaitAsync(TimeSpan.FromSeconds(5));
+            SelfTests.Equal(model.SelectedPage, 1, "概览进入个人战绩");
+            SelfTests.Equal(model.PersonalPageNumber, index / 10 + 1, "定位实际页码");
+            SelfTests.Equal(((ListBox)window.FindName("PersonalMatchList")).SelectedItem, model.PersonalMatches[index], "目标场次实际高亮");
+            SelfTests.Equal(model.PersonalDetails!.Players.Single(x => x.IsSelf).Record.GameId, model.PersonalMatches[index].GameId, "目标详情与点击场次相同");
+            model.SelectedPage = 0;
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        }
+        model.SelectedPersonalMatch = null;
+        await model.StopPersonalDetailsAsync();
+        buttons[14].Command.Execute(buttons[14].CommandParameter);
+        SelfTests.Equal(model.PersonalPageNumber, 2, "停止读取后仍能定位本地已有记录");
+        SelfTests.Equal(model.PersonalDetails, null, "停止读取后快捷入口不重新请求详情");
+        window.Hide();
     }
 
     private static async Task CheckFullLayoutAsync()

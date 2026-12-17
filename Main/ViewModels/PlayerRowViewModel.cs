@@ -30,8 +30,7 @@ public sealed class PlayerRowViewModel : ObservableObject
     // 翻页只改变展示范围；统计始终使用全部已读取战绩，未知胜负不作为败局。
     public string WinRateText => Matches.Count(x => x.Win is not null) is var known && known > 0
         ? (Matches.Count(x => x.Win == true) * 100.0 / known).ToString("0", CultureInfo.InvariantCulture) + "%" : "—";
-    public string KdaText => Matches.Count == 0 ? "—" : Matches.Sum(x => x.Deaths) is var deaths && deaths > 0
-        ? (Matches.Sum(x => x.Kills + x.Assists) / (double)deaths).ToString("0.00", CultureInfo.InvariantCulture) : "完美";
+    public string KdaText => Matches.Count == 0 ? "—" : FormatKda(Matches);
     public string StreakText
     {
         get
@@ -99,6 +98,13 @@ public sealed class PlayerRowViewModel : ObservableObject
         OnPropertyChanged(nameof(CanPreviousHistoryPage));
         OnPropertyChanged(nameof(CanNextHistoryPage));
     }
+    // 概览和队伍卡片均按总击杀与助攻除以总死亡统计，零死亡单独标记。
+    internal static string FormatKda(IReadOnlyCollection<MatchRecord> matches)
+    {
+        var deaths = matches.Sum(x => x.Deaths);
+        return deaths == 0 ? "完美" : (matches.Sum(x => x.Kills + x.Assists) / (double)deaths).ToString("0.00", CultureInfo.InvariantCulture);
+    }
+
     public static string Summarize(IEnumerable<MatchRecord> history)
     {
         var matches = history.ToArray();
@@ -106,8 +112,7 @@ public sealed class PlayerRowViewModel : ObservableObject
         var losses = matches.Count(x => x.Win == false);
         var count = wins + losses;
         var rate = count == 0 ? "—" : (wins * 100.0 / count).ToString("0", CultureInfo.InvariantCulture) + "%";
-        var deaths = matches.Sum(x => x.Deaths);
-        var kda = deaths == 0 ? "完美" : ((matches.Sum(x => x.Kills + x.Assists)) / (double)deaths).ToString("0.00", CultureInfo.InvariantCulture);
+        var kda = FormatKda(matches);
         var unknown = matches.Length - count;
         return $"{wins} 胜 {losses} 负 · 胜率 {rate} · KDA {kda}" + (unknown > 0 ? $" · {unknown} 局未知" : "");
     }

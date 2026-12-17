@@ -13,7 +13,9 @@ public sealed partial class MainViewModel : ObservableObject
 {
     public MainViewModel()
     {
-        NavigateCommand = new RelayCommand(x => { if (int.TryParse(x?.ToString(), out var page)) SelectedPage = page; });
+        NavigateCommand = new RelayCommand(Navigate);
+        OpenRecentMatchCommand = new RelayCommand(OpenRecentMatch);
+        OpenCategoryCommand = new RelayCommand(OpenCategory);
         RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
         SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
         RetryPersonalDetailsCommand = new RelayCommand(_ => { if (SelectedPersonalMatch is not null) ReloadPersonalDetails(); });
@@ -66,7 +68,18 @@ public sealed partial class MainViewModel : ObservableObject
     private Task _personalDetailsTask = Task.CompletedTask;
     private bool _personalDetailsStopped;
 
-    public string ConnectionStatus { get => _connectionStatus; private set => Set(ref _connectionStatus, value); }
+    public string ConnectionStatus
+    {
+        get => _connectionStatus;
+        private set
+        {
+            if (Set(ref _connectionStatus, value)) OnPropertyChanged(nameof(DetailsHint));
+        }
+    }
+
+    public string DetailsHint => _profile is null
+        ? "连接客户端后可查看该局全员详情。"
+        : "选择左侧一场战绩，查看该局全员对局。";
     public string GameVersionText { get => _gameVersionText; private set => Set(ref _gameVersionText, value); }
     public string GameVersionDescription { get => _gameVersionDescription; private set => Set(ref _gameVersionDescription, value); }
     public string IconDatabaseStatus { get => _iconDatabaseStatus; private set => Set(ref _iconDatabaseStatus, value); }
@@ -141,6 +154,18 @@ public sealed partial class MainViewModel : ObservableObject
         _phase is "GameStart" or "InProgress" or "Reconnect" ? "展示双方可见玩家 · 全部模式最近15局 · 点击玩家查看明细" : "进入选人或加载阶段后自动读取队伍。";
     public IReadOnlyList<MatchRecord> RecentPersonalMatches => PersonalMatches.Take(15).ToArray();
     public string PersonalSummary => PersonalMatches.Count == 0 ? "暂无可用战绩" : PlayerRowViewModel.Summarize(RecentPersonalMatches);
+    public IReadOnlyList<MatchRecord> LatestMatches => PersonalMatches.Take(5).ToArray();
+    public string PersonalKda => PersonalCount == 0 ? "—" : PlayerRowViewModel.FormatKda(RecentPersonalMatches);
+    public string PersonalResults
+    {
+        get
+        {
+            var matches = RecentPersonalMatches;
+            var unknown = matches.Count(x => x.Win is null);
+            return $"{matches.Count(x => x.Win == true)} 胜  {matches.Count(x => x.Win == false)} 负" +
+                (unknown == 0 ? "" : $"  {unknown} 未知");
+        }
+    }
     public int PersonalCount => PersonalMatches.Count;
     public IconLibraryViewModel IconLibrary { get; } = new();
     public string PersonalWinRate
@@ -177,6 +202,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     #region 命令
     public ICommand NavigateCommand { get; }
+    public ICommand OpenRecentMatchCommand { get; }
+    public ICommand OpenCategoryCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand SelectPlayerCommand { get; }
     public ICommand RetryPersonalDetailsCommand { get; }
@@ -185,6 +212,36 @@ public sealed partial class MainViewModel : ObservableObject
     #endregion
 
     #region 方法
+    private void Navigate(object? parameter)
+    {
+        if (int.TryParse(parameter?.ToString(), out var page)) SelectedPage = page;
+    }
+
+    private void OpenRecentMatch(object? parameter)
+    {
+        // 断连时仍可定位已读取的记录，详情请求由 ReloadPersonalDetails 的生命周期检查拦截。
+        if (parameter is not MatchRecord match) return;
+        // 胜负带跨越两页。先定位当前数据中的场次，再切页，避免自动加载错误的首局。
+        var index = PersonalMatches.IndexOf(match);
+        if (index < 0) return;
+        if (_personalPage != index / PersonalPageSize)
+        {
+            _personalPage = index / PersonalPageSize;
+            UpdatePersonalPage();
+        }
+        SelectedPersonalMatch = PersonalMatches[index];
+        SelectedPage = 1;
+    }
+
+    private void OpenCategory(object? parameter)
+    {
+        if (parameter is not string category || !IconLibrary.Categories.ContainsKey(category)) return;
+        // 快捷入口进入整个分类，不让上一次的关键词把新分类筛空。
+        IconLibrary.SearchTerm = "";
+        IconLibrary.Category = category;
+        SelectedPage = 3;
+    }
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(1500));
@@ -578,6 +635,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void NotifyPersonalSummary(long? selectedGameId = null)
     {
+        OnPropertyChanged(nameof(LatestMatches));
+        OnPropertyChanged(nameof(PersonalKda));
+        OnPropertyChanged(nameof(PersonalResults));
         OnPropertyChanged(nameof(PersonalSummary));
         OnPropertyChanged(nameof(PersonalCount));
         OnPropertyChanged(nameof(PersonalWinRate));
@@ -729,6 +789,8 @@ public sealed partial class MainViewModel : ObservableObject
         Rank = "单双排  翡翠 II · 62 LP    /    灵活排位  黄金 I · 38 LP";
         ApplyGamePhase(phase);
         var names = new[] { "峡谷观察员#演示", "向风而行#CN1", "拾光#CN2", "夏日海盐#CN3", "青空#CN4", "长夜星河#CN5", "云间来信#CN6", "独行的剑#CN7", "山川与风#CN8", "黎明之前#CN9" };
+        // 演示历史包含不同长度的英雄名和不同出装，便于核对概览、列表和详情的一致性。
+        int[] demoChampions = [103, 99, 17, 81, 134, 103, 63, 45];
         for (var player = 0; player < (phase == "ChampSelect" ? 5 : 10); player++)
         {
             var championId = new[] { 103, 64, 89, 145, 516 }[player % 5];
@@ -736,6 +798,25 @@ public sealed partial class MainViewModel : ObservableObject
             var history = Enumerable.Range(0, 15).Select(i => new MatchRecord(1000 + player * 20 + i, DateTimeOffset.UtcNow.AddHours(-i * 3), championId, row.Champion,
                 i % 3 == 0 ? 450 : 420, LcuJson.QueueName(i % 3 == 0 ? 450 : 420), (i + player) % 3 != 0, 6 + i % 7, 2 + i % 4, 8 + i % 8, 170 + i * 3, 1800 + i * 20)
             { ItemIds = [3089, 3020, 3157, 3135, 4645, 0, 3363], SpellIds = [4, 14], PerkIds = [8112, 8126, 8140, 8135, 8226, 8210, 8100, 8200] }).ToArray();
+            if (player == 0)
+            {
+                for (var index = 1; index < history.Length; index++)
+                {
+                    var hero = demoChampions[index % demoChampions.Length];
+                    history[index] = history[index] with
+                    {
+                        ChampionId = hero,
+                        ChampionName = GameIconCatalog.ChampionName(hero, $"英雄 {hero}"),
+                        ItemIds = hero switch
+                        {
+                            81 => [3078, 3042, 3158, 6694, 0, 0, 3363],
+                            17 => [3115, 6653, 3020, 3116, 3089, 0, 3340],
+                            99 => [3020, 6655, 4645, 3089, 0, 0, 3340],
+                            _ => history[index].ItemIds
+                        }
+                    };
+                }
+            }
             row.Level = 128 + player;
             row.SetHistory(history);
             (player < 5 ? Allies : Enemies).Add(row);

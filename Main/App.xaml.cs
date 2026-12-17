@@ -77,6 +77,7 @@ public partial class App : Application
                 ? new Views.MatchDetailsWindow(model.CreateMatchDetails(model.PersonalMatches[0]))
                 : e.Args.Contains("--analysis") || e.Args.Contains("--analysis-full") ? new Views.AnalysisWindow(model) : new MainWindow(model, demo);
             if (int.TryParse(ArgumentValue(e.Args, "--width"), out var width)) window.Width = width;
+            if (snapshotPath is not null && int.TryParse(ArgumentValue(e.Args, "--height"), out var height)) window.Height = height;
             MainWindow = window;
             if (window is Views.MatchDetailsWindow or Views.AnalysisWindow or Views.MayhemRankingsWindow) window.Closed += (_, _) => Shutdown(0);
             window.Show();

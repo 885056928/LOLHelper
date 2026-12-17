@@ -3,8 +3,8 @@
   <Window.InputBindings><KeyBinding Key="Escape" Command="ApplicationCommands.Close" /></Window.InputBindings>
   <Window.CommandBindings><CommandBinding Command="ApplicationCommands.Close" Executed="OnCloseCommand" /></Window.CommandBindings>
   <Grid Background="{StaticResource AnalysisBackgroundBrush}"><Grid Margin="18,8,12,8"><Grid.RowDefinitions><RowDefinition Height="30" /><RowDefinition Height="*" /><RowDefinition Height="24" /></Grid.RowDefinitions>
-    <DockPanel Margin="0,0,6,4"><Button Content="刷新数据" DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Padding="10,3" FontSize="11" /><TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" FontSize="11" Margin="8,0" /><TextBlock Text="{Binding PhaseText}" Foreground="{StaticResource PrimaryBrush}" FontSize="11" Margin="0,0,12,0" /><TextBlock Text="{Binding Notice}" FontSize="11" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notice}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
+    <DockPanel Margin="0,0,6,4"><Button Content="刷新数据" DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Padding="10,3" FontSize="12" /><TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="8,0" /><TextBlock Text="{Binding PhaseText}" Foreground="{StaticResource PrimaryBrush}" FontSize="12" Margin="0,0,12,0" /><TextBlock Text="{Binding Notice}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notice}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
     <views:AnalysisView Grid.Row="1" />
-    <TextBlock Grid.Row="2" Text="选人显示队友 · 加载及游戏中显示双方 · 结算或返回大厅后关闭 · 全部模式最近15局 · 每卡片6局，可翻页 · 点击战绩查看全员 · 匿名玩家保留占位" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+    <TextBlock Grid.Row="2" Text="全部模式最近 15 局   ·   每人每页 6 局   ·   点击战绩查看该局全员   ·   匿名玩家仅显示占位" FontSize="12" Foreground="{StaticResource MutedBrush}" />
   </Grid></Grid>
 </Window>

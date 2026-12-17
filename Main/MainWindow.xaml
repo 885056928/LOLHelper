@@ -2,96 +2,249 @@
   <Window.Resources>
     <views:PageVisibilityConverter x:Key="PageVisibility" />
     <views:EmptyVisibilityConverter x:Key="EmptyVisibility" />
-    <Style x:Key="OverviewNavigation" TargetType="Button" BasedOn="{StaticResource NavigationButton}"><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="0"><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="Foreground" Value="{StaticResource TextBrush}" /></DataTrigger></Style.Triggers></Style>
-    <Style x:Key="HistoryNavigation" TargetType="Button" BasedOn="{StaticResource NavigationButton}"><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="1"><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="Foreground" Value="{StaticResource TextBrush}" /></DataTrigger></Style.Triggers></Style>
-    <Style x:Key="IconsNavigation" TargetType="Button" BasedOn="{StaticResource NavigationButton}"><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="3"><Setter Property="Background" Value="{StaticResource SurfaceBrush}" /><Setter Property="Foreground" Value="{StaticResource TextBrush}" /></DataTrigger></Style.Triggers></Style>
+    <views:HistoryItemsConverter x:Key="HistoryItems" />
+    <Style x:Key="OverviewNavigation" TargetType="Button" BasedOn="{StaticResource NavigationButton}">
+      <Setter Property="Command" Value="{Binding NavigateCommand}" />
+      <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="0">
+        <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+      </DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="HistoryNavigation" TargetType="Button" BasedOn="{StaticResource NavigationButton}">
+      <Setter Property="Command" Value="{Binding NavigateCommand}" />
+      <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="1">
+        <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+      </DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="IconsNavigation" TargetType="Button" BasedOn="{StaticResource NavigationButton}">
+      <Setter Property="Command" Value="{Binding NavigateCommand}" />
+      <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="3">
+        <Setter Property="Background" Value="{StaticResource SelectedBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+      </DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="17" />
+    </Style>
+    <Style x:Key="SectionHint" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="Margin" Value="10,0,0,12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="HasHistory" TargetType="Grid">
+      <Style.Triggers><DataTrigger Binding="{Binding PersonalCount}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+    </Style>
+    <Style x:Key="Shortcut" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Command" Value="{Binding OpenCategoryCommand}" />
+      <Setter Property="Margin" Value="4" />
+      <Setter Property="ContentTemplate">
+        <Setter.Value>
+          <DataTemplate>
+            <StackPanel>
+              <Viewbox Width="60" Height="60" RenderOptions.BitmapScalingMode="HighQuality"><views:GameIcon Category="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" IconId="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" /></Viewbox>
+              <TextBlock Text="{Binding}" Margin="0,12,0,0" HorizontalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <BooleanToVisibilityConverter x:Key="BoolVisibility" />
-
   </Window.Resources>
   <Grid Background="{StaticResource BackgroundBrush}">
-  <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="46" /><RowDefinition Height="38" /><RowDefinition Height="*" /><RowDefinition Height="30" /></Grid.RowDefinitions>
-    <Grid Grid.Row="0" Margin="76,0,18,0">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock Text="{Binding ConnectionStatus}" Foreground="{StaticResource SuccessBrush}" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock Text="{Binding PhaseText}" />
-      </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-        <CheckBox x:Name="AutoHonorCheckBox" Content="自动点赞" IsChecked="{Binding AutoHonorEnabled}" AutomationProperties.Name="结束后自动点赞开关" ToolTip="默认开启，可随时关闭。对局结束优先点赞组队好友，其余随机队友，按客户端名额提交；先完成点赞再自动返回房间。" Margin="0,0,12,0" />
-        <CheckBox x:Name="AutoStartCheckBox" Content="自动开始对局" IsChecked="{Binding AutoStartEnabled}" AutomationProperties.Name="自动开始对局开关" ToolTip="默认关闭。开启后结算结束自动返回房间，等待10秒；本人为房主且队伍就绪时开始匹配。关闭后停止自动操作。" Margin="0,0,12,0" />
-        <CheckBox Content="自动接受对局" IsChecked="{Binding AutoAcceptEnabled}" AutomationProperties.Name="自动接受对局开关" ToolTip="开启后，找到对局时会自动确认；可随时关闭。" Margin="0,0,12,0" />
-        <Button Content="刷新数据" Command="{Binding RefreshCommand}" Width="90" Padding="8,5" />
-      </StackPanel>
-    </Grid>
-    <Border Grid.Row="1" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1" Margin="76,0,18,6" Padding="0,5">
-      <DockPanel><CheckBox x:Name="AugmentOverlayCheckBox" DockPanel.Dock="Right" Content="游戏内强化评级" IsChecked="{Binding AugmentOverlayEnabled}" ToolTip="{Binding AugmentOverlayStatus}" AutomationProperties.Name="游戏内强化评级开关" Margin="12,0,0,0" /><TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" Margin="16,0,0,0" /><TextBlock Text="{Binding Notice}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource MutedBrush}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
-    </Border>
-    <Grid Grid.Row="2">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-      <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
-        <StackPanel HorizontalAlignment="Center" Margin="0,5,0,0">
-          <Button Content="&#xe627;" ToolTip="个人概览" AutomationProperties.Name="个人概览" Style="{StaticResource OverviewNavigation}" Command="{Binding NavigateCommand}" CommandParameter="0" />
-          <Button Content="&#xe64f;" ToolTip="个人战绩" AutomationProperties.Name="个人战绩" Style="{StaticResource HistoryNavigation}" Command="{Binding NavigateCommand}" CommandParameter="1" />
-          <Button x:Name="AnalysisButton" Content="&#xe687;" Style="{StaticResource NavigationButton}" AutomationProperties.Name="对局分析" Click="OnOpenAnalysis" IsEnabled="{Binding IsAnalysisAvailable}" ToolTip="对局分析：选人显示五位队友，加载与游戏中显示双方；可点击重新打开。" />
-          <Button Content="&#xe8b7;" ToolTip="图标资料" AutomationProperties.Name="图标资料" Style="{StaticResource IconsNavigation}" Command="{Binding NavigateCommand}" CommandParameter="3" />
-        </StackPanel>
-      </Border>
-      <ScrollViewer Grid.Column="2" Margin="0,0,18,16" VerticalScrollBarVisibility="Auto" Visibility="{Binding SelectedPage, Converter={StaticResource PageVisibility}, ConverterParameter=0}">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="184" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="58" /><RowDefinition Height="*" /><RowDefinition Height="32" /></Grid.RowDefinitions>
+    <Border Grid.RowSpan="2" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" Padding="12,20,12,12">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel>
-          <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,24">
-            <StackPanel HorizontalAlignment="Center">
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Border Width="72" Height="72" CornerRadius="36" BorderBrush="{StaticResource TextBrush}" BorderThickness="1" Padding="5">
-                  <Grid Width="60" Height="60" ToolTip="{Binding ProfileIconStatus}" AutomationProperties.Name="召唤师头像">
-                    <Grid.Clip><EllipseGeometry Center="30,30" RadiusX="30" RadiusY="30" /></Grid.Clip>
-                    <TextBlock Text="头像" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
-                      <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding ProfileIcon}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                    </TextBlock>
-                    <Image x:Name="ProfileAvatarImage" Source="{Binding ProfileIcon}" Stretch="UniformToFill" />
-                  </Grid>
-                </Border>
-                <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding ProfileName}" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="600" />
-                  <TextBlock Text="{Binding ProfileLevel}" FontSize="16" Margin="0,6,0,0" />
-                  <ProgressBar x:Name="ProfileExperienceBar" Minimum="0" Maximum="100" Value="{Binding ProfileExperiencePercent, Mode=OneWay}" IsEnabled="{Binding HasProfileExperience}" Height="8" Width="280" HorizontalAlignment="Left" Margin="0,10,0,5" Foreground="{StaticResource PrimaryBrush}" Background="{StaticResource SurfaceBrush}" BorderThickness="0" AutomationProperties.Name="等级经验进度" ToolTip="{Binding ProfileExperienceText}" />
-                  <TextBlock Text="{Binding ProfileExperienceText}" Style="{StaticResource Caption}" />
-                </StackPanel>
-              </StackPanel>
-              <TextBlock Text="{Binding Rank}" Margin="0,20,0,0" TextWrapping="Wrap" HorizontalAlignment="Center" />
-            </StackPanel>
-          </Border>
-          <Grid Margin="0,16,0,16">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Border Style="{StaticResource Panel}"><StackPanel><TextBlock Text="最近15局胜率" Style="{StaticResource Caption}" /><TextBlock Text="{Binding PersonalWinRate}" FontSize="36" Foreground="{StaticResource SuccessBrush}" Margin="0,8,0,0" /></StackPanel></Border>
-            <Border Grid.Column="2" Style="{StaticResource Panel}"><StackPanel><TextBlock Text="已读取对局" Style="{StaticResource Caption}" /><TextBlock Text="{Binding PersonalCount}" FontSize="36" Margin="0,8,0,0" /></StackPanel></Border>
-          </Grid>
-          <Border Style="{StaticResource Panel}">
-            <StackPanel><TextBlock Text="最近表现" FontSize="18" FontWeight="SemiBold" /><TextBlock Text="{Binding PersonalSummary}" Margin="0,12,0,12" TextWrapping="Wrap" />
-              <ItemsControl ItemsSource="{Binding RecentPersonalMatches}" ItemTemplate="{StaticResource WinLossStripItem}" Width="240" HorizontalAlignment="Left"><ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="15" /></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
-              <TextBlock Text="{Binding PersonalState}" Style="{StaticResource Caption}" Margin="0,16,0,0" />
-            </StackPanel>
-          </Border>
+          <TextBlock Text="功能导航" Style="{StaticResource SectionHint}" />
+          <Button Tag="&#xe627;" Content="个人概览" AutomationProperties.Name="个人概览" Style="{StaticResource OverviewNavigation}" CommandParameter="0" />
+          <Button Tag="&#xe64f;" Content="个人战绩" AutomationProperties.Name="个人战绩" Style="{StaticResource HistoryNavigation}" CommandParameter="1" />
+          <Button x:Name="AnalysisButton" Tag="&#xe687;" Content="对局分析" AutomationProperties.Name="对局分析" Style="{StaticResource NavigationButton}" Click="OnOpenAnalysis" IsEnabled="{Binding IsAnalysisAvailable}" ToolTip="选人时查看队友，加载和游戏中查看双方。点击重新打开分析窗口。" />
+          <Button Tag="&#xe8b7;" Content="图标资料" AutomationProperties.Name="图标资料" Style="{StaticResource IconsNavigation}" CommandParameter="3" />
         </StackPanel>
-      </ScrollViewer>
-      <Border Grid.Column="2" Style="{StaticResource Panel}" Margin="0,0,18,16" Visibility="{Binding SelectedPage, Converter={StaticResource PageVisibility}, ConverterParameter=1}">
+        <StackPanel Grid.Row="1">
+          <Border Height="1" Margin="8,18,8,22" Background="{StaticResource BorderBrush}" />
+          <TextBlock Text="快捷开关" Style="{StaticResource SectionHint}" />
+          <CheckBox x:Name="AutoAcceptCheckBox" Style="{StaticResource AssistantSwitch}" Content="自动接受对局" IsChecked="{Binding AutoAcceptEnabled}" AutomationProperties.Name="自动接受对局开关" ToolTip="找到对局时自动确认，可随时关闭。" />
+          <CheckBox x:Name="AugmentOverlayCheckBox" Style="{StaticResource AssistantSwitch}" Content="游戏内强化评级" IsChecked="{Binding AugmentOverlayEnabled}" ToolTip="{Binding AugmentOverlayStatus}" AutomationProperties.Name="游戏内强化评级开关" />
+          <CheckBox x:Name="AutoHonorCheckBox" Style="{StaticResource AssistantSwitch}" Content="自动点赞" IsChecked="{Binding AutoHonorEnabled}" AutomationProperties.Name="结束后自动点赞开关" ToolTip="对局结束优先点赞组队好友，其余随机队友。完成点赞后再自动返回房间。" />
+          <CheckBox x:Name="AutoStartCheckBox" Style="{StaticResource AssistantSwitch}" Content="自动开始对局" IsChecked="{Binding AutoStartEnabled}" AutomationProperties.Name="自动开始对局开关" ToolTip="结算后自动返回房间，等待 10 秒。本人为房主且队伍就绪时开始匹配，关闭即停止。" />
+        </StackPanel>
+        <Border Grid.Row="3" Padding="8,16,8,4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="8" Height="8" Margin="0,0,8,0">
+                <Ellipse.Style><Style TargetType="Ellipse">
+                  <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding ConnectionStatus}" Value="客户端已连接"><Setter Property="Fill" Value="{StaticResource SuccessBrush}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding ConnectionStatus}" Value="连接不可用"><Setter Property="Fill" Value="{StaticResource DangerBrush}" /></DataTrigger>
+                  </Style.Triggers>
+                </Style></Ellipse.Style>
+              </Ellipse>
+              <TextBlock Text="{Binding ConnectionStatus}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <TextBlock Text="{Binding LastUpdated, StringFormat=最后读取  {0}}" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+    <DockPanel Grid.Column="1" Margin="20,0">
+      <Button DockPanel.Dock="Right" Content="刷新数据" Command="{Binding RefreshCommand}" Padding="15,6" VerticalAlignment="Center" Foreground="{StaticResource PrimaryBrush}" />
+      <TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" Margin="12,0" />
+      <TextBlock Text="{Binding PhaseText}" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold" FontSize="16" />
+      <Border Background="{StaticResource BorderBrush}" Width="1" Height="16" Margin="16,0" />
+      <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" MaxHeight="40" VerticalAlignment="Center" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{StaticResource MutedBrush}" ToolTip="{Binding Notice}" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
+    <Grid x:Name="Overview" Grid.Row="1" Grid.Column="1" Margin="20,0,20,14" Visibility="{Binding SelectedPage, Converter={StaticResource PageVisibility}, ConverterParameter=0}">
+      <Grid.RowDefinitions><RowDefinition Height="1.05*" MinHeight="122" MaxHeight="200" /><RowDefinition Height="2.95*" /></Grid.RowDefinitions>
+      <Border CornerRadius="10" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+        <Border.Background><ImageBrush ImageSource="/Main;component/Assets/Bridge.png" Stretch="UniformToFill" /></Border.Background>
+        <Grid Margin="24,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="3*" /><ColumnDefinition Width="2*" /></Grid.ColumnDefinitions>
+          <Border Width="72" Height="72" CornerRadius="36" BorderBrush="{StaticResource WarningBrush}" HorizontalAlignment="Left" BorderThickness="1" Padding="5">
+            <Grid Width="60" Height="60" ToolTip="{Binding ProfileIconStatus}" AutomationProperties.Name="召唤师头像">
+              <Grid.Clip><EllipseGeometry Center="30,30" RadiusX="30" RadiusY="30" /></Grid.Clip>
+              <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="27" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding ProfileIcon}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+              </TextBlock>
+              <Image x:Name="ProfileAvatarImage" Source="{Binding ProfileIcon}" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <DockPanel MaxWidth="440" HorizontalAlignment="Left" LastChildFill="True">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding ProfileLevel}" Margin="12,0,0,0" Foreground="{StaticResource WarningBrush}" FontWeight="SemiBold">
+                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers>
+                  <Trigger Property="Text" Value="—"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                </Style.Triggers></Style></TextBlock.Style>
+              </TextBlock>
+              <TextBlock Text="{Binding ProfileName}" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProfileName}" />
+            </DockPanel>
+            <TextBlock Text="{Binding Rank}" Margin="0,6,0,10" TextTrimming="CharacterEllipsis" ToolTip="{Binding Rank}" />
+            <ProgressBar x:Name="ProfileExperienceBar" Minimum="0" Maximum="100" Value="{Binding ProfileExperiencePercent, Mode=OneWay}" IsEnabled="{Binding HasProfileExperience}" Height="5" HorizontalAlignment="Left" Width="360" Foreground="{StaticResource PrimaryBrush}" Background="{StaticResource BorderBrush}" BorderThickness="0" AutomationProperties.Name="等级经验进度" ToolTip="{Binding ProfileExperienceText}" />
+            <TextBlock Text="{Binding ProfileExperienceText}" Style="{StaticResource Caption}" Margin="0,5,0,0" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" Style="{StaticResource HasHistory}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Border Style="{StaticResource Panel}" Margin="0,12,0,12" Padding="18,12">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="112" /><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="胜率" Style="{StaticResource Caption}" />
+              <TextBlock Text="{Binding PersonalWinRate}" FontFamily="Consolas" FontSize="30" FontWeight="Bold" Foreground="{StaticResource PrimaryBrush}" Margin="0,5,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Text="KDA" Style="{StaticResource Caption}" />
+              <TextBlock Text="{Binding PersonalKda}" FontFamily="Consolas" FontSize="30" FontWeight="Bold" Margin="0,5,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <DockPanel Margin="0,0,4,6">
+                <TextBlock DockPanel.Dock="Right" Text="点击胜负查看详情 · 左侧最新" Style="{StaticResource Caption}" />
+                <TextBlock Text="{Binding RecentPersonalMatches.Count, StringFormat=近 {0} 局}" FontWeight="SemiBold" Margin="0,0,12,0" />
+                <TextBlock Text="{Binding PersonalResults}" Style="{StaticResource Caption}" />
+              </DockPanel>
+              <ItemsControl x:Name="RecentStrip" ItemsSource="{Binding RecentPersonalMatches}" ItemTemplate="{StaticResource WinLossStripItem}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="15" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="16,10,16,8">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,6">
+              <Button DockPanel.Dock="Right" Content="{Binding PersonalCount}" ContentStringFormat="查看全部 {0} 局" Command="{Binding NavigateCommand}" CommandParameter="1" Foreground="{StaticResource PrimaryBrush}" Padding="10,5" FontSize="13" />
+              <TextBlock Text="最近对局" Style="{StaticResource SectionTitle}" />
+              <TextBlock VerticalAlignment="Center" Text="{Binding PersonalState}" ToolTip="{Binding PersonalState}" Style="{StaticResource Caption}" Margin="16,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <ItemsControl Grid.Row="1" x:Name="LatestList" ItemsSource="{Binding LatestMatches}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="5" Columns="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <Button Command="{Binding DataContext.OpenRecentMatchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" HorizontalContentAlignment="Stretch" Padding="6,0" BorderThickness="0,1,0,0" AutomationProperties.Name="{Binding StartedAtText, StringFormat=查看 {0} 对局}">
+                  <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                    <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource HoverBrush}" /></Trigger></Style.Triggers>
+                  </Style></Button.Style>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="48" /><ColumnDefinition Width="1.3*" /><ColumnDefinition Width="54" /><ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="96" /><ColumnDefinition Width="22" />
+                    </Grid.ColumnDefinitions>
+                    <Viewbox Width="38" Height="38" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"><views:GameIcon IconId="{Binding ChampionId}" /></Viewbox>
+                    <TextBlock Grid.Column="1" Text="{Binding ChampionName}" ToolTip="{Binding ChampionName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Text="{Binding Result}" Style="{StaticResource ResultText}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Text="{Binding Mode}" ToolTip="{Binding Mode}" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                    <Viewbox Grid.Column="4" StretchDirection="DownOnly"><TextBlock Text="{Binding Kda}" FontFamily="Consolas" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" /></Viewbox>
+                    <Viewbox Grid.Column="5" StretchDirection="DownOnly">
+                      <ItemsControl ItemsSource="{Binding ItemIds, Converter={StaticResource HistoryItems}}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate><views:GameIcon Category="items" IconId="{Binding}" Width="26" Height="26" Margin="1,0" /></DataTemplate></ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Viewbox>
+                    <StackPanel Grid.Column="6" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding DurationText}" HorizontalAlignment="Right" />
+                      <TextBlock Text="{Binding StartedAtText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="7" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" />
+                  </Grid>
+                </Button>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </Border>
+      </Grid>
+      <Grid Grid.Row="1" Visibility="{Binding PersonalCount, Converter={StaticResource EmptyVisibility}}">
+        <StackPanel VerticalAlignment="Center" Margin="18,0">
+          <TextBlock Text="离线资料库" Style="{StaticResource SectionTitle}" FontSize="21" />
+          <TextBlock Text="无需启动客户端，即可查阅英雄技能、装备与符文效果。" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,18" />
+          <UniformGrid Rows="1" Height="146" Margin="-4,0">
+            <Button Content="英雄与技能" CommandParameter="champions" Tag="103" Style="{StaticResource Shortcut}" />
+            <Button x:Name="ItemShortcut" Content="装备" CommandParameter="items" Tag="3089" Style="{StaticResource Shortcut}" />
+            <Button Content="符文" CommandParameter="runes" Tag="8112" Style="{StaticResource Shortcut}" />
+            <Button Content="海克斯强化" CommandParameter="augments" Tag="1001" Style="{StaticResource Shortcut}" />
+          </UniformGrid>
+          <TextBlock Text="{Binding PersonalState}" Style="{StaticResource Caption}" Margin="0,18,0,0" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+      <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Panel}" Padding="10" Margin="12,0,12,10" Visibility="{Binding SelectedPage, Converter={StaticResource PageVisibility}, ConverterParameter=1}">
         <Grid>
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="270" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="238" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
               <!-- 十个槽位均分剩余高度；仅在单行空间不足时适配行内容，列表边框铺满左侧区域。 -->
               <Grid x:Name="PersonalListFit">
               <ListBox x:Name="PersonalMatchList" ItemsSource="{Binding PersonalPageMatches}" SelectedItem="{Binding SelectedPersonalMatch, Mode=TwoWay}" Background="{StaticResource SurfaceBrush}" BorderThickness="0" Foreground="{StaticResource TextBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="个人战绩：每页十条，选择一局查看右侧全员对局">
                 <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="10" Columns="1" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-                <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="2" /><Setter Property="Margin" Value="0,0,0,2" /><Setter Property="Background" Value="{StaticResource BackgroundBrush}" /><Setter Property="Foreground" Value="{StaticResource TextBrush}" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="SelectionBorder" Background="{TemplateBinding Background}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter /></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="SelectionBorder" Property="BorderBrush" Value="{StaticResource PrimaryBrush}" /><Setter TargetName="SelectionBorder" Property="BorderThickness" Value="2" /></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SelectionBorder" Property="Background" Value="{StaticResource SurfaceBrush}" /></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="SelectionBorder" Property="BorderBrush" Value="{StaticResource TextBrush}" /></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate><DataTemplate><Viewbox Stretch="Uniform" StretchDirection="DownOnly"><Grid Width="260" MinHeight="54"><Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
-                  <views:GameIcon IconId="{Binding ChampionId}" Width="32" Height="32" />
-                  <StackPanel Grid.Column="1"><TextBlock Text="{Binding ChampionName}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChampionName}" /><TextBlock Text="{Binding Kda, StringFormat=KDA  {0}}" FontFamily="Consolas" FontSize="13" /><TextBlock FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"><Run Text="{Binding Mode, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding StartedAtText, Mode=OneWay}" /></TextBlock></StackPanel>
-                  <TextBlock Grid.Column="2" Text="{Binding Result}" Style="{StaticResource ResultText}" HorizontalAlignment="Right" />
-                </Grid></Viewbox></DataTemplate></ListBox.ItemTemplate>
+                <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="3,0" /><Setter Property="Margin" Value="0,0,0,2" /><Setter Property="Background" Value="{StaticResource BackgroundBrush}" /><Setter Property="Foreground" Value="{StaticResource TextBrush}" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="SelectionBorder" Background="{TemplateBinding Background}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter /></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="SelectionBorder" Property="BorderBrush" Value="{StaticResource PrimaryBrush}" /><Setter TargetName="SelectionBorder" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SelectionBorder" Property="Background" Value="{StaticResource HoverBrush}" /></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="SelectionBorder" Property="BorderBrush" Value="{StaticResource TextBrush}" /></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <!-- 最小高度下每条约 44 DIP，优先排成两行，避免三行内容连同英雄头像一起缩成小字。 -->
+                    <Grid Margin="2,0" VerticalAlignment="Center">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="34" /><ColumnDefinition Width="*" /><ColumnDefinition Width="79" />
+                      </Grid.ColumnDefinitions>
+                      <views:GameIcon IconId="{Binding ChampionId}" HorizontalAlignment="Left" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ChampionName}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding ChampionName}" />
+                        <DockPanel>
+                          <TextBlock Text="{Binding Result}" Style="{StaticResource ResultText}" FontSize="12" Margin="0,0,5,0" />
+                          <TextBlock Text="{Binding Mode}" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode}" />
+                        </DockPanel>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock Text="{Binding Kda}" FontFamily="Consolas" HorizontalAlignment="Right" FontSize="13" ToolTip="击杀 / 死亡 / 助攻" /></Viewbox>
+                        <TextBlock Text="{Binding StartedAtText}" Style="{StaticResource Caption}" FontFamily="Consolas" HorizontalAlignment="Right" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
               </ListBox>
               </Grid>
-              <TextBlock Text="暂无战绩。连接客户端或点击刷新数据。" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12" Visibility="{Binding PersonalMatches.Count, Converter={StaticResource EmptyVisibility}}" />
+              <TextBlock Text="{Binding PersonalState}" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12" Visibility="{Binding PersonalMatches.Count, Converter={StaticResource EmptyVisibility}}" />
               <StackPanel Grid.Row="1" Margin="0,10,0,0">
                 <TextBlock Text="{Binding PersonalPageSummary}" Style="{StaticResource Caption}" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Margin="0,0,0,8" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button Content="上一页" Command="{Binding PreviousPersonalPageCommand}" IsEnabled="{Binding CanPreviousPersonalPage}" Padding="12,6" /><Button Content="下一页" Command="{Binding NextPersonalPageCommand}" IsEnabled="{Binding CanNextPersonalPage}" Padding="12,6" Margin="8,0,0,0" /></StackPanel>
@@ -99,19 +252,16 @@
             </Grid>
             <Grid Grid.Column="2">
               <views:MatchDetailsView x:Name="PersonalMatchDetails" DataContext="{Binding PersonalDetails}" RetryCommand="{Binding DataContext.RetryPersonalDetailsCommand, RelativeSource={RelativeSource AncestorType=Window}}"><views:MatchDetailsView.Style><Style TargetType="views:MatchDetailsView"><Style.Triggers><DataTrigger Binding="{Binding DataContext.PersonalDetails, RelativeSource={RelativeSource AncestorType=Window}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></views:MatchDetailsView.Style></views:MatchDetailsView>
-              <TextBlock Text="选择左侧一场战绩，查看该局全员对局。" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding PersonalDetails}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+              <TextBlock Text="{Binding DetailsHint}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding PersonalDetails}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
             </Grid>
           </Grid>
         </Grid>
       </Border>
-      <views:IconLibraryView Grid.Column="2" Margin="0,0,18,16" DataContext="{Binding IconLibrary}" Visibility="{Binding DataContext.SelectedPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageVisibility}, ConverterParameter=3}" />
-    </Grid>
-    <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"><DockPanel Grid.Row="3" Margin="12,0" LastChildFill="True">
-      <TextBlock Text="{Binding LastUpdated, StringFormat=最后读取：{0}}" DockPanel.Dock="Right" Style="{StaticResource Caption}" />
-      <TextBlock Text="{Binding IconDatabaseStatus}" ToolTip="{Binding IconDatabaseStatus}" DockPanel.Dock="Right" MaxWidth="260" Margin="12,0" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}" />
+      <views:IconLibraryView x:Name="Library" Grid.Row="1" Grid.Column="1" Margin="20,0,20,14" DataContext="{Binding IconLibrary}" Visibility="{Binding DataContext.SelectedPage, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageVisibility}, ConverterParameter=3}" />
+    <Border Grid.ColumnSpan="2" Grid.Row="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"><DockPanel Margin="12,0" LastChildFill="True">
+      <TextBlock Text="{Binding IconDatabaseStatus}" TextWrapping="NoWrap" ToolTip="{Binding IconDatabaseStatus}" DockPanel.Dock="Right" MaxWidth="260" Margin="12,0" TextTrimming="CharacterEllipsis" Style="{StaticResource Caption}" />
       <TextBlock Text="{Binding AugmentOverlayStatus}" ToolTip="{Binding AugmentOverlayStatus}" DockPanel.Dock="Right" MaxWidth="240" Margin="6,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" />
       <TextBlock Text="英雄联盟助手并非 Riot Games 官方产品，不代表 Riot Games 的观点。" ToolTip="英雄联盟助手并非 Riot Games 官方产品，不代表 Riot Games 的观点。" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{StaticResource Caption}" />
     </DockPanel></Border>
-  </Grid>
   </Grid>
 </Window>
