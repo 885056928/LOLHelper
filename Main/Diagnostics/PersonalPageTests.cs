@@ -132,6 +132,26 @@ internal static class PersonalPageTests
         var window = new MainWindow(model, demo: true) { Opacity = 0, Width = 1000, Height = 680 };
         window.Show();
         await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+        // 用与 WPF 普通悬停提示相同的字符串内容打开弹层，检查最终文字和底色。
+        foreach (var name in new[] { "AutoAcceptCheckBox", "AutoStartCheckBox", "AutoHonorCheckBox", "AugmentOverlayCheckBox" })
+        {
+            var toggle = (CheckBox)window.FindName(name);
+            var tip = new ToolTip { PlacementTarget = toggle, Content = toggle.ToolTip };
+            try
+            {
+                tip.IsOpen = true;
+                await window.Dispatcher.InvokeAsync(tip.UpdateLayout, DispatcherPriority.ApplicationIdle);
+                var label = Descendants(tip).OfType<TextBlock>().Single();
+                SelfTests.Equal(label.Text, (string)toggle.ToolTip, $"{name} 提示保留原文");
+                SelfTests.Equal(((SolidColorBrush)tip.Background).Color, ((SolidColorBrush)window.FindResource("SurfaceBrush")).Color, $"{name} 提示使用深色背景");
+                SelfTests.Equal(((SolidColorBrush)label.Foreground).Color, ((SolidColorBrush)window.FindResource("TextBrush")).Color, $"{name} 提示使用浅色文字");
+                SelfTests.Equal(label.TextWrapping, TextWrapping.Wrap, $"{name} 长提示自动换行");
+            }
+            finally
+            {
+                tip.IsOpen = false;
+            }
+        }
         var shortcut = (Button)window.FindName("ItemShortcut");
         SelfTests.Equal(shortcut.IsVisible, true, "无战绩时显示离线资料入口");
         model.IconLibrary.SearchTerm = "安妮";

@@ -52,11 +52,37 @@
     <Setter Property="FontSize" Value="12" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style x:Key="IconExplanationToolTip" TargetType="ToolTip">
+  <!-- 普通提示由 WPF 自动创建，必须与全局浅色文字同时指定深色背景。 -->
+  <Style x:Key="ToolTipFrame" TargetType="ToolTip">
     <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
     <Setter Property="Padding" Value="12" />
+    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToolTip">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <ContentPresenter />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style TargetType="ToolTip" BasedOn="{StaticResource ToolTipFrame}">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="ContentTemplate">
+      <Setter.Value>
+        <DataTemplate>
+          <TextBlock Text="{Binding}" Foreground="{StaticResource TextBrush}" MaxWidth="360" TextWrapping="Wrap" LineHeight="20" />
+        </DataTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- 图标说明和战绩摘要只复用外框，保留各自的滚动区与多行内容。 -->
+  <Style x:Key="IconExplanationToolTip" TargetType="ToolTip" BasedOn="{StaticResource ToolTipFrame}">
     <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
       <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <TextBlock Text="{Binding}" Width="380" TextWrapping="Wrap" FontSize="12" LineHeight="20" />
@@ -229,7 +255,7 @@
     <Button Height="32" Margin="0,0,4,0" Padding="0" Command="{Binding DataContext.OpenRecentMatchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
             AutomationProperties.Name="{Binding StartedAtText, StringFormat=查看 {0} 对局}">
       <Button.ToolTip>
-        <ToolTip Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" Padding="12" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+        <ToolTip Style="{StaticResource ToolTipFrame}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
           <StackPanel>
             <TextBlock Text="{Binding ChampionName}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding StartedAtText}" Style="{StaticResource Caption}" Margin="0,4" />
