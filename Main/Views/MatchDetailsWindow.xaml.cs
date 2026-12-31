@@ -27,6 +27,11 @@ public partial class MatchDetailsWindow : Window
         await _loadTask;
     }
 
+    private void OnMatchReview(object sender, RoutedEventArgs e)
+    {
+        MatchReviewWindow.Open(this, _model);
+    }
+
     private void OnMatchStats(object sender, RoutedEventArgs e)
     {
         MatchStatsWindow.Open(this, _model);

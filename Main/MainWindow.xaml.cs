@@ -49,6 +49,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnMatchReview(object sender, RoutedEventArgs e)
+    {
+        Views.MatchReviewWindow.Open(this, _viewModel.PersonalDetails);
+    }
+
     private void OnMatchStats(object sender, RoutedEventArgs e)
     {
         Views.MatchStatsWindow.Open(this, _viewModel.PersonalDetails);

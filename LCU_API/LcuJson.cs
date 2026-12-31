@@ -102,6 +102,7 @@ public static class LcuJson
             (int)Number(game, "gameDuration"))
         {
             GameVersion = Text(game, "gameVersion"),
+            PlatformId = Text(game, "platformId").ToUpperInvariant(),
             // 空装备槽保留原位置；缺少字段时保留空集合，界面明确表示接口未提供。
             ItemIds = Enumerable.Range(0, 7).Any(i => Get(stats, "item" + i).ValueKind != JsonValueKind.Undefined)
                 ? Enumerable.Range(0, 7).Select(i => (int)Number(stats, "item" + i)).ToArray() : [],

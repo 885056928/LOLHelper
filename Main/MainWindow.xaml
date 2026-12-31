@@ -217,22 +217,24 @@
             <DockPanel.Resources>
               <Style TargetType="ComboBox" BasedOn="{StaticResource HistoryFilterBox}" />
             </DockPanel.Resources>
+            <Button DockPanel.Dock="Right" Content="对局复盘" Click="OnMatchReview" Foreground="{StaticResource PrimaryBrush}" Padding="8,3" Margin="6,0,0,0"
+                    IsEnabled="{Binding PersonalDetails.HasPlayers, FallbackValue=False}" ToolTip="查看时间线、经济差、对线和团战，按需生成 AI 点评" />
             <Button DockPanel.Dock="Right" Content="贡献分析" Click="OnMatchStats" Foreground="{StaticResource PrimaryBrush}" Padding="10,3" Margin="8,0,0,0"
                     IsEnabled="{Binding PersonalDetails.HasPlayers, FallbackValue=False}" ToolTip="查看本局贡献图表、自定义 MVP 评分、历史遭遇和玩家备注" />
             <Button DockPanel.Dock="Right" Content="{Binding ReplayLabel}" Command="{Binding ReplayCommand}" Margin="8,0,0,0"
                     Padding="8,3" IsEnabled="{Binding CanReplay}" ToolTip="{Binding ReplayHint}" ToolTipService.ShowOnDisabled="True" />
             <Button DockPanel.Dock="Right" Content="重置" Padding="12,3" Margin="8,0,0,0" Command="{Binding ResetHistoryFiltersCommand}" IsEnabled="{Binding HasHistoryFilters}" />
-            <ComboBox x:Name="HistoryPeriodBox" DockPanel.Dock="Right" Width="108" Padding="8,4" Margin="8,0,0,0"
+            <ComboBox x:Name="HistoryPeriodBox" DockPanel.Dock="Right" Width="100" Padding="8,4" Margin="8,0,0,0"
                       ItemsSource="{Binding HistoryPeriods}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding HistoryDays, Mode=TwoWay}"
                       AutomationProperties.Name="战绩时间范围" ToolTip="按北京时间统计，包含今天" />
-            <ComboBox x:Name="HistoryResultBox" DockPanel.Dock="Right" Width="106" Padding="8,4" Margin="8,0,0,0"
+            <ComboBox x:Name="HistoryResultBox" DockPanel.Dock="Right" Width="88" Padding="8,4" Margin="8,0,0,0"
                       ItemsSource="{Binding HistoryResults}" SelectedItem="{Binding HistoryResult, Mode=TwoWay}" AutomationProperties.Name="战绩胜负" />
-            <ComboBox x:Name="HistoryModeBox" DockPanel.Dock="Right" Width="130" Padding="8,4" Margin="10,0,0,0"
+            <ComboBox x:Name="HistoryModeBox" DockPanel.Dock="Right" Width="124" Padding="8,4" Margin="10,0,0,0"
                       ItemsSource="{Binding HistoryModes}" SelectedItem="{Binding HistoryMode, Mode=TwoWay}" AutomationProperties.Name="战绩模式" />
             <Grid>
               <TextBox x:Name="HistorySearchBox" Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged}" Padding="9,0"
                        VerticalContentAlignment="Center" AutomationProperties.Name="搜索英雄、装备或强化" ToolTip="输入名称或 ID，空格分隔的条件需同时满足" />
-              <TextBlock Text="英雄、装备或强化 / ID" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0" Style="{StaticResource Caption}" IsHitTestVisible="False"
+              <TextBlock Text="英雄 / 装备 / 强化" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0" Style="{StaticResource Caption}" IsHitTestVisible="False"
                          Visibility="{Binding HistorySearch.Length, Converter={StaticResource EmptyVisibility}}" />
             </Grid>
           </DockPanel>

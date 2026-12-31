@@ -1,0 +1,158 @@
+<Window x:Class="Main.Views.MatchReviewWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:Main.Views"
+        Style="{StaticResource {x:Type Window}}" Title="对局复盘 · 时间线与 AI 点评" Width="1120" Height="800"
+        MinWidth="960" MinHeight="650" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Visible" />
+    <Style TargetType="ComboBox" BasedOn="{StaticResource HistoryFilterBox}" />
+    <Style x:Key="Section" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style x:Key="Line" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="FontSize" Value="13" />
+    </Style>
+  </Window.Resources>
+  <Grid Margin="16,8,16,12">
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+    <DockPanel Margin="0,0,0,10" Height="34">
+      <Button DockPanel.Dock="Right" Content="重新读取" Click="OnRefresh" IsEnabled="{Binding CanRefresh}" Padding="12,4" Margin="8,0,0,0"
+              ToolTip="重新读取当前对局时间线，失败时保留旧数据" />
+      <ComboBox DockPanel.Dock="Right" Width="236" ItemsSource="{Binding Players}" DisplayMemberPath="Label" SelectedItem="{Binding Selected}"
+                IsEnabled="{Binding Idle}" AutomationProperties.Name="复盘英雄" />
+      <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="354" /></Grid.ColumnDefinitions>
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="216" /><RowDefinition Height="10" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Border Style="{StaticResource Panel}" Padding="14,10">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+              <TextBlock DockPanel.Dock="Right" Text="红方领先 −" Foreground="{StaticResource DangerBrush}" FontSize="12" />
+              <TextBlock DockPanel.Dock="Right" Text="蓝方领先 +" Foreground="{StaticResource AnalysisWinBrush}" FontSize="12" Margin="12,0" />
+              <TextBlock Text="双方经济差" Style="{StaticResource Section}" />
+              <TextBlock Text="悬停或选事件查看采样" Style="{StaticResource Caption}" Margin="12,0,0,0" />
+            </DockPanel>
+            <views:GoldChart Points="{Binding Gold}" Selection="{Binding SelectedItem, ElementName=EventList}" AutomationProperties.Name="蓝方总经济减红方总经济" />
+          </DockPanel>
+        </Border>
+        <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12,10">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <DockPanel Margin="2,0,0,8" Height="32">
+              <TextBlock Text="事件时间线" Style="{StaticResource Section}" />
+              <TextBlock Text="{Binding EventCount}" Style="{StaticResource Caption}" Margin="10,0" />
+              <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Width="128" AutomationProperties.Name="事件类型" />
+              <CheckBox Content="仅看所选英雄  " IsChecked="{Binding OnlyFocus}" Style="{StaticResource AssistantSwitch}" HorizontalAlignment="Right"
+                        Margin="0,0,8,0" Height="30" ToolTip="击杀、助攻、阵亡及直接关联的事件。装备、加点、等级和视野始终只显示所选英雄。" />
+            </DockPanel>
+            <ListBox x:Name="EventList" Grid.Row="1" ItemsSource="{Binding Events}" Background="Transparent" BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="本局事件">
+              <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                  <Border x:Name="Entry" Background="Transparent" CornerRadius="5" Padding="6,6" Margin="0,1">
+                    <ContentPresenter />
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Entry" Property="Background" Value="{StaticResource HoverBrush}" /></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Entry" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value></Setter>
+              </Style></ListBox.ItemContainerStyle>
+              <ListBox.ItemTemplate><DataTemplate>
+                <DockPanel MinHeight="26">
+                  <TextBlock Text="{Binding Stamp}" FontFamily="Consolas" Width="56" Foreground="{StaticResource MutedBrush}" />
+                  <TextBlock Text="{Binding Category}" Width="48" FontSize="13" FontWeight="SemiBold">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                      <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Category}" Value="阵亡"><Setter Property="Foreground" Value="{StaticResource DangerBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Category}" Value="转折"><Setter Property="Foreground" Value="{StaticResource WarningBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Category}" Value="团战"><Setter Property="Foreground" Value="{StaticResource WarningBrush}" /></DataTrigger>
+                      </Style.Triggers>
+                    </Style></TextBlock.Style>
+                  </TextBlock>
+                  <views:GameIcon IconId="{Binding ItemId}" Category="items" Margin="0,0,8,0">
+                    <views:GameIcon.Style><Style TargetType="views:GameIcon"><Style.Triggers>
+                      <DataTrigger Binding="{Binding ItemId}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </Style.Triggers></Style></views:GameIcon.Style>
+                  </views:GameIcon>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Text}" Style="{StaticResource Line}" />
+                    <TextBlock Text="{Binding Detail}" Margin="0,3,0,0">
+                      <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                        <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+                      </Style></TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Grid.Row="1" Text="{Binding EmptyHint}" Style="{StaticResource Caption}" HorizontalAlignment="Center" IsHitTestVisible="False" />
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="14,10">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <CheckBox x:Name="AiToggle" DockPanel.Dock="Right" Content="AI 点评  " Style="{StaticResource AssistantSwitch}" Height="32" />
+            <views:GameIcon IconId="{Binding Selected.Player.Record.ChampionId}" Width="36" Height="36" Margin="0,0,8,0" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Selected.Player.Record.ChampionName}" Style="{StaticResource Section}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Selected.Kda}" FontFamily="Consolas" FontSize="13" />
+            </StackPanel>
+          </DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,6,0">
+              <StackPanel Visibility="{Binding IsChecked, ElementName=AiToggle, Converter={StaticResource Visible}}">
+                <StackPanel IsEnabled="{Binding Idle}">
+                  <TextBlock Text="兼容 Chat Completions 的服务地址" Style="{StaticResource Caption}" />
+                  <TextBox x:Name="Endpoint" Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}" Padding="7,5" Margin="0,4,0,6"
+                           AutomationProperties.Name="服务地址" ToolTip="填写 HTTPS 基础地址（含 /v1）或完整接口地址，本机可使用 HTTP" />
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="8" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                      <TextBlock Text="模型名称" Style="{StaticResource Caption}" />
+                      <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" Height="30" Padding="6,4" AutomationProperties.Name="模型名称" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="密钥（按需）" Style="{StaticResource Caption}" />
+                      <PasswordBox x:Name="KeyBox" Height="30" Margin="0,4,0,0" Padding="6,4" Background="{StaticResource BackgroundBrush}"
+                                   Foreground="{StaticResource TextBrush}" BorderBrush="{StaticResource BorderBrush}" AutomationProperties.Name="接口密钥" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+                <TextBlock Text="点击生成会将下方复盘依据发送到所填服务，可能产生费用。密钥和点评不写入磁盘。" Style="{StaticResource Caption}" Margin="0,8" />
+                <Button Content="生成 AI 点评" Click="OnGenerate" IsEnabled="{Binding CanGenerate}" Padding="8,6" Foreground="{StaticResource PrimaryBrush}" />
+                <TextBlock Text="{Binding AiStatus}" Style="{StaticResource Caption}" Margin="0,6" AutomationProperties.LiveSetting="Polite" />
+                <ItemsControl ItemsSource="{Binding Comments}">
+                  <ItemsControl.ItemTemplate><DataTemplate>
+                    <StackPanel Margin="0,0,0,12">
+                      <TextBlock Text="{Binding Fact}" Style="{StaticResource Caption}" Foreground="{StaticResource PrimaryBrush}" />
+                      <TextBlock Text="{Binding Advice}" Style="{StaticResource Line}" Margin="0,4,0,0" />
+                    </StackPanel>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <TextBlock Text="回看提示" Style="{StaticResource Section}" Margin="0,6" />
+              <TextBlock Text="{Binding ReviewHint}" Style="{StaticResource Line}" Foreground="{StaticResource WarningBrush}" />
+              <TextBlock Text="复盘依据" Style="{StaticResource Section}" Margin="0,14,0,4" />
+              <ItemsControl ItemsSource="{Binding Facts}">
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,7">
+                    <TextBlock Text="{Binding}" Style="{StaticResource Line}" />
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+    <DockPanel Grid.Row="2" Margin="0,10,0,0">
+      <Button DockPanel.Dock="Right" Content="关闭" Click="OnClose" Padding="18,5" />
+      <Button DockPanel.Dock="Right" Content="取消请求" Click="OnCancel" IsEnabled="{Binding Busy}" Padding="12,5" Margin="0,0,8,0" />
+      <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Style="{StaticResource Caption}" Margin="0,0,10,0" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
+  </Grid>
+</Window>

@@ -10,6 +10,7 @@ public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int Cham
     int QueueId, string Mode, bool? Win, int Kills, int Deaths, int Assists, int CreepScore, int DurationSeconds)
 {
     public string GameVersion { get; init; } = "";
+    public string PlatformId { get; init; } = "";
     public IReadOnlyList<int> ItemIds { get; init; } = [];
     public IReadOnlyList<int> SpellIds { get; init; } = [];
     public IReadOnlyList<int> PerkIds { get; init; } = [];

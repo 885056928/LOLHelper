@@ -12,6 +12,8 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
     private string _state = "正在读取该场对局的全员详情…";
     private IReadOnlyList<MatchTeamViewModel> _teams = [];
     public bool HasPlayers => Players.Count > 0;
+    internal bool Demo => demo;
+    internal bool CanRefreshTimeline => !demo && self is not null;
     public string StartedAtText => match.StartedAtText;
     public string Mode => match.Mode;
     public string DurationText => match.DurationText;
@@ -44,7 +46,7 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
                             Deaths = 2 + i % 4, Assists = 8 + i, Win = i < 5 ? match.Win : match.Win is { } win ? !win : null },
                         12500 + (i * 7 % 10) * 1800, 11000 + (i * 3 % 10) * 650)
                     {
-                        Puuid = "demo-" + i, DamageTaken = 8000 + (i * 9 % 10) * 3000,
+                        ParticipantId = i + 1, Puuid = "demo-" + i, DamageTaken = 8000 + (i * 9 % 10) * 3000,
                         TotalHeal = i * 870, AllyShielding = i % 3 * 540, VisionScore = 10 + i * 3,
                         TurretDamage = i * 320, CrowdControlSeconds = 5 + i * 3
                     }).ToArray());
@@ -100,6 +102,43 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
             book.Apply(PlayerNote.Empty, [new Encounter(match, player.Record, player.TeamId == 100)]);
         }
         return book;
+    }
+
+    internal async Task<MatchTimeline?> LoadTimelineAsync(bool reload, CancellationToken token)
+    {
+        if (demo)
+        {
+            return Diagnostics.TimelineDemo.Create(match);
+        }
+        if (self is null)
+        {
+            return null;
+        }
+        var source = Players.FirstOrDefault()?.Record is { PlatformId.Length: > 0 } record ? record : match;
+        async Task<MatchTimeline> FetchAsync(CancellationToken ct)
+        {
+            var connection = await LcuConnectionDiscovery.DiscoverAsync(ct);
+            if (connection is null)
+            {
+                throw new System.Net.Http.HttpRequestException("客户端未连接。");
+            }
+            using var api = new LcuClient(connection);
+            var timeline = await api.GetTimelineAsync(self, source, Players, ct);
+            // 独立详情在断线、重连期间仍可打开，落盘前再次核实读取所属的账号。
+            if ((await api.GetCurrentProfileAsync(ct)).Puuid != self.Puuid)
+            {
+                throw new InvalidOperationException("账号已切换，请重新打开复盘。");
+            }
+            return timeline;
+        }
+
+        // 离线恢复的详情可能在客户端重连后仍然显示；仅显式重读时再尝试连接。
+        var cacheOnly = offline && !reload;
+        if (database is not null)
+        {
+            return await database.GetTimelineAsync(self, source, cacheOnly ? null : FetchAsync, reload, token);
+        }
+        return cacheOnly ? null : await FetchAsync(token);
     }
 
     private async Task<MatchDetails> FetchDetailsAsync(CancellationToken token)

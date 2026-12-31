@@ -312,6 +312,7 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
                     using var command = connection.CreateCommand();
                     command.CommandText = """
                         CREATE TABLE IF NOT EXISTS Players(Owner TEXT, Player TEXT, Profile TEXT NOT NULL, PRIMARY KEY(Owner,Player));
+                        CREATE TABLE IF NOT EXISTS MatchTimelines(Owner TEXT NOT NULL, GameId INTEGER NOT NULL, Data TEXT NOT NULL, PRIMARY KEY(Owner,GameId));
                         CREATE TABLE IF NOT EXISTS LeaguePoints(Owner TEXT NOT NULL, GameId INTEGER NOT NULL, Delta INTEGER NOT NULL, PRIMARY KEY(Owner,GameId));
                         CREATE TABLE IF NOT EXISTS Matches(Owner TEXT, GameId INTEGER, QueueId INTEGER, Duration INTEGER, PRIMARY KEY(Owner,GameId));
                         CREATE TABLE IF NOT EXISTS PlayerMatches(Owner TEXT, Player TEXT, GameId INTEGER, Started INTEGER, Record TEXT NOT NULL, PRIMARY KEY(Owner,Player,GameId));
