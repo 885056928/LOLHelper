@@ -17,6 +17,25 @@ public sealed class PlayerRowViewModel : ObservableObject
     private string _historyState;
     private PlayerRanks? _ranks;
     private string _rankStatus = "等待读取段位";
+    private string _pairLabel = "";
+    private string _pairHint = "";
+    private PlayerNotebookViewModel? _notebook;
+    public PlayerNotebookViewModel? Notebook { get => _notebook; internal set => Set(ref _notebook, value); }
+    public string PairLabel { get => _pairLabel; internal set => Set(ref _pairLabel, value); }
+    public string PairHint { get => _pairHint; internal set => Set(ref _pairHint, value); }
+    public string RecentTag
+    {
+        get
+        {
+            if (Member.IsAnonymous || Matches.Count == 0)
+            {
+                return "";
+            }
+            // 只根据已公开的近期战绩给出可复核的描述，避免按单场表现推断玩家水平。
+            var count = Matches.Count(x => x.ChampionId == Member.ChampionId && x.ChampionId > 0);
+            return count >= 5 ? $"常用本英雄 · {count} 局" : "全部模式 · 最近15局";
+        }
+    }
     public RosterMember Member { get; private set; }
     public string Key => Member.Team + ":" + Member.Slot;
     public string Name { get => _name; set { if (Set(ref _name, value)) OnPropertyChanged(nameof(Initial)); } }
@@ -72,8 +91,13 @@ public sealed class PlayerRowViewModel : ObservableObject
 
     public void UpdateMember(RosterMember value, string championName)
     {
+        var changedChampion = Member.ChampionId != value.ChampionId;
         Member = value;
         OnPropertyChanged(nameof(Member));
+        if (changedChampion)
+        {
+            OnPropertyChanged(nameof(RecentTag));
+        }
         Champion = championName;
     }
     public void SetRanks(PlayerRanks? ranks, string unavailable = "段位暂不可用")
@@ -93,7 +117,7 @@ public sealed class PlayerRowViewModel : ObservableObject
         HistoryState = matches.Count == 0 ? "没有可用的历史记录" : $"已读取 {matches.Count} 局 · 全部模式";
         OnPropertyChanged(nameof(Summary));
         _historyPage = 0;
-        foreach (var property in new[] { nameof(WinRateText), nameof(KdaText), nameof(StreakText), nameof(HasStreak), nameof(HistoryChampionIds) })
+        foreach (var property in new[] { nameof(WinRateText), nameof(KdaText), nameof(StreakText), nameof(HasStreak), nameof(HistoryChampionIds), nameof(RecentTag) })
             OnPropertyChanged(property);
         NotifyHistoryPage();
     }

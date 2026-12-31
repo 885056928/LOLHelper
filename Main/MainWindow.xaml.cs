@@ -27,6 +27,11 @@ public partial class MainWindow : Window
         Closing += OnClosing;
     }
 
+    private void OnMatchStats(object sender, RoutedEventArgs e)
+    {
+        Views.MatchStatsWindow.Open(this, _viewModel.PersonalDetails);
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _viewModel.PropertyChanged += OnModelPropertyChanged;

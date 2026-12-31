@@ -11,12 +11,13 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
     private bool _isLoading;
     private string _state = "正在读取该场对局的全员详情…";
     private IReadOnlyList<MatchTeamViewModel> _teams = [];
+    public bool HasPlayers => Players.Count > 0;
     public string StartedAtText => match.StartedAtText;
     public string Mode => match.Mode;
     public string DurationText => match.DurationText;
     public string KillSummary => Teams.Count == 2 ? $"{Teams[0].Players.Sum(x => x.Record.Kills)} / {Teams[1].Players.Sum(x => x.Record.Kills)}" : "未提供";
     public IReadOnlyList<MatchTeamViewModel> Teams { get => _teams; private set => Set(ref _teams, value); }
-    public string Title => $"{match.Mode} · {match.StartedAtText} · {match.DurationText}";
+    public string Title => $"{(demo ? "演示 · " : "")}{match.Mode} · {match.StartedAtText} · {match.DurationText}";
     public string SourceHint => demo ? "演示数据：不连接客户端。" : "该场历史对局的公开数据；包含双方玩家的最终配置。";
     public string State { get => _state; private set => Set(ref _state, value); }
     public bool IsLoading { get => _isLoading; private set => Set(ref _isLoading, value); }
@@ -41,7 +42,12 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
                         // 本人的演示配置必须与左侧所选战绩一致，不能显示相反胜负或另一份 KDA。
                         i == 0 ? match : match with { ChampionId = new[] { 103, 64, 89, 145, 516 }[i % 5], Kills = 4 + i,
                             Deaths = 2 + i % 4, Assists = 8 + i, Win = i < 5 ? match.Win : match.Win is { } win ? !win : null },
-                        12500 + i * 1800, 11000 + i * 650)).ToArray());
+                        12500 + (i * 7 % 10) * 1800, 11000 + (i * 3 % 10) * 650)
+                    {
+                        Puuid = "demo-" + i, DamageTaken = 8000 + (i * 9 % 10) * 3000,
+                        TotalHeal = i * 870, AllyShielding = i % 3 * 540, VisionScore = 10 + i * 3,
+                        TurretDamage = i * 320, CrowdControlSeconds = 5 + i * 3
+                    }).ToArray());
             }
             else
             {
@@ -64,6 +70,7 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
             Teams = Players.GroupBy(x => x.TeamId).OrderByDescending(x => x.Any(p => p.IsSelf)).ThenBy(x => x.Key)
                 .Select(x => new MatchTeamViewModel(x.ToArray())).ToArray();
             OnPropertyChanged(nameof(KillSummary));
+            OnPropertyChanged(nameof(HasPlayers));
             State = details.RefreshNotice ?? (Players.Count == 0 ? "该场对局未提供玩家详情。" : $"已读取 {Players.Count} 名玩家 · 悬停图标查看说明");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -78,6 +85,21 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
         {
             IsLoading = false;
         }
+    }
+
+    internal PlayerNotebookViewModel? CreateNotebook(MatchPlayer player)
+    {
+        if (player.IsSelf || string.IsNullOrWhiteSpace(player.Puuid) || string.IsNullOrWhiteSpace(self?.Puuid) ||
+            self.Puuid == player.Puuid || !demo && database is null)
+        {
+            return null;
+        }
+        var book = new PlayerNotebookViewModel(demo ? null : database, self.Puuid, player.Puuid, player.Name);
+        if (demo)
+        {
+            book.Apply(PlayerNote.Empty, [new Encounter(match, player.Record, player.TeamId == 100)]);
+        }
+        return book;
     }
 
     private async Task<MatchDetails> FetchDetailsAsync(CancellationToken token)

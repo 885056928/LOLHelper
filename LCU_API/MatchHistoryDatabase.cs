@@ -3,8 +3,8 @@ using Microsoft.Data.Sqlite;
 
 namespace LCU_API;
 
-/// <summary>按登录账号隔离历史数据。只保存解析后的战绩，不保存连接、令牌或原始客户端响应。</summary>
-public sealed class MatchHistoryDatabase(string? file = null)
+/// <summary>按登录账号隔离战绩和本地备注，不保存连接、令牌或原始客户端响应。</summary>
+public sealed partial class MatchHistoryDatabase(string? file = null)
 {
     private readonly string _file = file ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LOLHelper", "Database", "LOLHelper.db");
@@ -250,6 +250,8 @@ public sealed class MatchHistoryDatabase(string? file = null)
                 old.VisionScore.HasValue && !player.VisionScore.HasValue ||
                 old.TurretDamage.HasValue && !player.TurretDamage.HasValue ||
                 old.CrowdControlSeconds.HasValue && !player.CrowdControlSeconds.HasValue ||
+                old.HasKills && !player.HasKills || old.HasAssists && !player.HasAssists ||
+                old.HasCreepScore && !player.HasCreepScore ||
                 old.Record.Win.HasValue && !player.Record.Win.HasValue ||
                 old.Record.SpellIds.Count > 0 && player.Record.SpellIds.Count == 0 ||
                 old.Record.PerkIds.Count > 0 && player.Record.PerkIds.Count == 0 ||
@@ -287,6 +289,8 @@ public sealed class MatchHistoryDatabase(string? file = null)
                         CREATE TABLE IF NOT EXISTS PlayerMatches(Owner TEXT, Player TEXT, GameId INTEGER, Started INTEGER, Record TEXT NOT NULL, PRIMARY KEY(Owner,Player,GameId));
                         CREATE INDEX IF NOT EXISTS HistoryOrder ON PlayerMatches(Owner,Player,Started DESC,GameId DESC);
                         CREATE TABLE IF NOT EXISTS MatchParticipants(Owner TEXT, GameId INTEGER, Slot INTEGER, Data TEXT NOT NULL, PRIMARY KEY(Owner,GameId,Slot));
+                        CREATE TABLE IF NOT EXISTS PlayerNotes(Owner TEXT NOT NULL, Player TEXT NOT NULL, Label TEXT NOT NULL, Note TEXT NOT NULL, PRIMARY KEY(Owner,Player));
+                        CREATE INDEX IF NOT EXISTS ParticipantHistory ON MatchParticipants(Owner, json_extract(CASE WHEN json_valid(Data) THEN Data END,'$.Puuid'), GameId);
                         CREATE TABLE IF NOT EXISTS SyncRecords(Owner TEXT, Player TEXT, CheckedAt INTEGER, Status TEXT, PRIMARY KEY(Owner,Player));
                         """;
                     command.ExecuteNonQuery();

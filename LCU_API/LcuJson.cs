@@ -69,7 +69,10 @@ public static class LcuJson
                 AllyShielding = OptionalStat(stats, "totalDamageShieldedOnTeammates"),
                 VisionScore = OptionalStat(stats, "visionScore"),
                 TurretDamage = OptionalStat(stats, "damageDealtToTurrets"),
-                CrowdControlSeconds = OptionalStat(stats, "timeCCingOthers")
+                CrowdControlSeconds = OptionalStat(stats, "timeCCingOthers"),
+                HasKills = OptionalStat(stats, "kills").HasValue,
+                HasAssists = OptionalStat(stats, "assists").HasValue,
+                HasCreepScore = OptionalStat(stats, "totalMinionsKilled").HasValue
             };
         }).OrderBy(x => x.TeamId).ToArray();
         return new MatchDetails(Number(root, "gameId"), players);

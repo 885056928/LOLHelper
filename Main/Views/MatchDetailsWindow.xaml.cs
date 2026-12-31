@@ -27,6 +27,11 @@ public partial class MatchDetailsWindow : Window
         await _loadTask;
     }
 
+    private void OnMatchStats(object sender, RoutedEventArgs e)
+    {
+        MatchStatsWindow.Open(this, _model);
+    }
+
     private void OnCloseCommand(object sender, ExecutedRoutedEventArgs e) => Close();
 
     private async void OnClosing(object? sender, CancelEventArgs e)

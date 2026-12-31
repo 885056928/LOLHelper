@@ -35,6 +35,10 @@ public sealed record MatchPlayer(string Team, int TeamId, string Name, bool IsSe
     public int? VisionScore { get; init; }
     public int? TurretDamage { get; init; }
     public int? CrowdControlSeconds { get; init; }
+    // 旧快照用 0 同时表示缺失和真实零值；不能据此补算占比。新快照另存原始字段是否存在。
+    public bool HasKills { get; init; } = Record.Kills > 0;
+    public bool HasAssists { get; init; } = Record.Assists > 0;
+    public bool HasCreepScore { get; init; } = Record.CreepScore > 0;
     public string DisplayName => Name + (IsSelf ? "（本人）" : "");
 }
 

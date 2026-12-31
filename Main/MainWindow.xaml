@@ -267,13 +267,15 @@
                 </Setter>
               </Style>
             </DockPanel.Resources>
+            <Button DockPanel.Dock="Right" Content="贡献分析" Click="OnMatchStats" Foreground="{StaticResource PrimaryBrush}" Padding="10,3" Margin="8,0,0,0"
+                    IsEnabled="{Binding PersonalDetails.HasPlayers, FallbackValue=False}" ToolTip="查看本局贡献图表、历史遭遇和玩家备注" />
             <Button DockPanel.Dock="Right" Content="重置" Padding="12,3" Margin="8,0,0,0" Command="{Binding ResetHistoryFiltersCommand}" IsEnabled="{Binding HasHistoryFilters}" />
             <ComboBox x:Name="HistoryPeriodBox" DockPanel.Dock="Right" Width="108" Padding="8,4" Margin="8,0,0,0"
                       ItemsSource="{Binding HistoryPeriods}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding HistoryDays, Mode=TwoWay}"
                       AutomationProperties.Name="战绩时间范围" ToolTip="按北京时间统计，包含今天" />
             <ComboBox x:Name="HistoryResultBox" DockPanel.Dock="Right" Width="106" Padding="8,4" Margin="8,0,0,0"
                       ItemsSource="{Binding HistoryResults}" SelectedItem="{Binding HistoryResult, Mode=TwoWay}" AutomationProperties.Name="战绩胜负" />
-            <ComboBox x:Name="HistoryModeBox" DockPanel.Dock="Right" Width="144" Padding="8,4" Margin="12,0,0,0"
+            <ComboBox x:Name="HistoryModeBox" DockPanel.Dock="Right" Width="130" Padding="8,4" Margin="10,0,0,0"
                       ItemsSource="{Binding HistoryModes}" SelectedItem="{Binding HistoryMode, Mode=TwoWay}" AutomationProperties.Name="战绩模式" />
             <TextBlock Text="筛选" Margin="4,0,10,0" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" />
             <Grid>

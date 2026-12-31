@@ -602,11 +602,14 @@ public sealed partial class MainViewModel : ObservableObject
                 }
             }
             // 先完成原有战绩读取，额外的段位请求串行排在后面，单个玩家不可查不影响其余卡片。
-            var rankRequests = new List<(PlayerRowViewModel Row, string Puuid)>();
+            var publicPlayers = new List<(PlayerRowViewModel Row, string Puuid)>();
             foreach (var row in rows)
             {
                 token.ThrowIfCancellationRequested();
                 row.Champion = api.ChampionName(row.Member.ChampionId);
+                row.Notebook = null;
+                row.PairLabel = "";
+                row.PairHint = "";
                 if (row.Member.IsAnonymous)
                 {
                     continue;
@@ -624,7 +627,7 @@ public sealed partial class MainViewModel : ObservableObject
                     }
                     else
                     {
-                        rankRequests.Add((row, player.Puuid));
+                        publicPlayers.Add((row, player.Puuid));
                         row.SetRanks(null, "正在读取段位…");
                     }
                     await LoadPlayerHistoryAsync(api, row, player, token);
@@ -634,7 +637,11 @@ public sealed partial class MainViewModel : ObservableObject
                     row.HistoryState = FriendlyError(ex) + (row.Matches.Count > 0 ? " 正在显示本地战绩。" : " 点击刷新重试。");
                 }
             }
-            foreach (var (row, puuid) in rankRequests)
+            if (_historyDatabase is not null && publicPlayers.Count > 0)
+            {
+                await LoadRelationsAsync(publicPlayers, token);
+            }
+            foreach (var (row, puuid) in publicPlayers)
             {
                 token.ThrowIfCancellationRequested();
                 try
@@ -647,6 +654,10 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     row.SetRanks(null, "段位暂不可用 · " + FriendlyError(ex));
                 }
+            }
+            if (_historyDatabase is not null && !_demo && (publicPlayers.Count > 0 || refreshPersonal && _phase is ("EndOfGame" or "Lobby")))
+            {
+                await FillSharedDetailsAsync(api, publicPlayers, token);
             }
             LastUpdated = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("HH:mm:ss");
             if (checkVersion && !_demo && _gameVersion is not null)
@@ -932,6 +943,19 @@ public sealed partial class MainViewModel : ObservableObject
             row.SetRanks(new PlayerRanks(player % 2 == 0 ? "翡翠 II" : "钻石 IV",
                 player % 3 == 0 ? "黄金 I" : "未定级", player % 2 == 0 ? 62 : 18, player % 3 == 0 ? 38 : null));
             row.SetHistory(history);
+            if (player > 0)
+            {
+                var notebook = new PlayerNotebookViewModel(null, "demo-0", row.Member.Puuid, row.Name);
+                notebook.Apply(player == 1 ? new PlayerNote("配合良好", "配合游走及时") : PlayerNote.Empty,
+                    PersonalMatches.Take(player == 1 ? 5 : player % 4).Select((mine, i) =>
+                        new Encounter(mine, history[i] with { GameId = mine.GameId }, i % 3 != 2)));
+                row.Notebook = notebook;
+            }
+            if (player is 1 or 2)
+            {
+                row.PairLabel = "疑似组队 A";
+                row.PairHint = "演示数据 · 两名玩家近期同队 4 局，可能组队。";
+            }
             (player < 5 ? Allies : Enemies).Add(row);
             if (player == 0) foreach (var match in history) PersonalMatches.Add(match);
         }
