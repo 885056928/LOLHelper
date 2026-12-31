@@ -52,6 +52,13 @@ internal static class MatchHistoryDatabaseTests
                 first.VisionScore == 17 && first.TurretDamage == 3284 && first.CrowdControlSeconds == 9 &&
                 first.GoldEarned is null, "参与者身份及扩展统计跨实例恢复，区分零值和未提供");
 
+            Check(first.HasDeaths && first.Record.Deaths == 0 && first.Record.GameVersion == "16.24.17", "真实零阵亡和录像补丁跨实例恢复");
+            var missingDeaths = new MatchDetails(214, saved.Players.Select(p => p with { HasDeaths = false }).ToArray());
+            var retainedDeaths = await db.GetDetailsAsync(account, 214, _ => Task.FromResult(missingDeaths), default, refresh: true);
+            Check(retainedDeaths?.Players[0].HasDeaths == true, "缺失的阵亡字段不覆盖已知零阵亡");
+            var missingVersion = new MatchDetails(214, saved.Players.Select(p => p with { Record = p.Record with { GameVersion = "" } }).ToArray());
+            var retainedVersion = await db.GetDetailsAsync(account, 214, _ => Task.FromResult(missingVersion), default, refresh: true);
+            Check(retainedVersion?.Players[0].Record.GameVersion == "16.24.17", "不以缺失版本覆盖已保存的录像版本");
             var partial = new MatchDetails(214, saved.Players.Take(2).ToArray());
             var retained = await db.GetDetailsAsync(account, 214, _ => Task.FromResult(partial), default, refresh: true);
             Check(retained?.Players.Count == 10 && retained.RefreshNotice is not null &&
@@ -181,14 +188,14 @@ internal static class MatchHistoryDatabaseTests
             var uri = request.RequestUri!;
             object Game(int id, int count) => new
             {
-                gameId = id, gameCreation = 1760000000000L + id * 1000L, queueId = 450,
+                gameId = id, gameCreation = 1760000000000L + id * 1000L, queueId = 450, gameVersion = "16.24.17",
                 participantIdentities = count == 1 ? null : new[] { new { participantId = 1, player = new { puuid = "self" } } },
                 participants = Enumerable.Range(1, count).Select(i => new
                 {
                     participantId = i, teamId = i <= 5 ? 100 : 200, championId = 103,
                     stats = new
                     {
-                        win = true, kills = id, item0 = 1001, perk0 = 8005,
+                        win = true, kills = id, deaths = 0, item0 = 1001, perk0 = 8005,
                         totalDamageTaken = "18000", totalHeal = 0, totalDamageShieldedOnTeammates = 210,
                         visionScore = 17, damageDealtToTurrets = 3284, timeCCingOthers = 9
                     }

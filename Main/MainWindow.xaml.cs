@@ -27,6 +27,28 @@ public partial class MainWindow : Window
         Closing += OnClosing;
     }
 
+    private void OnAugmentStats(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Views.AugmentStatsWindow(_viewModel.PersonalMatches) { Owner = this };
+        // 统计使用打开时的本地快照，切换账号后不保留旧账号的筛选与入口。
+        void CloseStatistics(object? source, EventArgs args)
+        {
+            dialog.Close();
+        }
+        _viewModel.HistoryAccountChanging += CloseStatistics;
+        try
+        {
+            if (dialog.ShowDialog() == true && dialog.SelectedMatch is { } match)
+            {
+                _viewModel.OpenRecentMatchCommand.Execute(match);
+            }
+        }
+        finally
+        {
+            _viewModel.HistoryAccountChanging -= CloseStatistics;
+        }
+    }
+
     private void OnMatchStats(object sender, RoutedEventArgs e)
     {
         Views.MatchStatsWindow.Open(this, _viewModel.PersonalDetails);

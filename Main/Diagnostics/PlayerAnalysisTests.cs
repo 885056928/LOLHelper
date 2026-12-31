@@ -92,6 +92,12 @@ internal static class PlayerAnalysisTests
             SelfTests.Equal(mine.Participation, "75%", "参团率分母仅使用本队击杀");
             SelfTests.Equal(mine.DamageShare, "25%", "队伍伤害占比");
             SelfTests.Equal(mine.GoldShare, "—", "缺失金币时不伪造占比");
+            SelfTests.Equal(stats.Teams.SelectMany(t => t.Rows).All(r => r.Award == ""), true, "单边详情不评选 MVP");
+            foreach (var weight in stats.Weights)
+            {
+                weight.Value = weight.Name == "经济" ? 100 : 0;
+            }
+            SelfTests.Equal(stats.Teams.SelectMany(t => t.Rows).All(r => r.Score == "—"), true, "缺少经济样本不打分");
             stats.Metric = "治疗";
             SelfTests.Equal(stats.Teams.SelectMany(t => t.Rows).All(r => r.BarWidth == 0 && r.Value == "—"), true, "缺失值不冒充零治疗");
             stats.Metric = "分均补刀";
@@ -126,6 +132,28 @@ internal static class PlayerAnalysisTests
                 SelfTests.Equal(stats.Metric, metric, "切换统计指标");
                 SelfTests.Equal(stats.Teams.SelectMany(t => t.Rows).All(r => r.BarWidth is >= 0 and <= 1), true, "图表条形范围有效");
             }
+            SelfTests.Equal(stats.Teams.SelectMany(t => t.Rows).Count(x => x.Award == "MVP"), 1, "胜方唯一 MVP");
+            SelfTests.Equal(stats.Teams.SelectMany(t => t.Rows).Count(x => x.Award == "SVP"), 1, "败方唯一 SVP");
+            ((CheckBox)chart.FindName("ScoreSettings")).IsChecked = true;
+            await chart.Dispatcher.InvokeAsync(chart.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Snapshot(chart, "score-weights");
+            foreach (var weight in stats.Weights)
+            {
+                weight.Value = 0;
+            }
+            SelfTests.Equal(stats.Teams.SelectMany(t => t.Rows).All(x => x.Score == "—" && x.Award == ""), true, "无有效权重时不打分");
+            stats.Weights.Single(x => x.Name == "输出").Value = 100;
+            foreach (var team in stats.Teams)
+            {
+                var top = team.Rows.Single(x => x.Award != "");
+                SelfTests.Equal(top.Player.DamageToChampions, team.Rows.Max(x => x.Player.DamageToChampions), "只看输出时按英雄伤害评选");
+            }
+            stats.Weights.Single(x => x.Name == "输出").Value = 0;
+            stats.Weights.Single(x => x.Name == "生存").Value = 100;
+            var tied = stats.Teams.Single(x => x.Team.Players.Any(p => p.IsSelf));
+            SelfTests.Equal(tied.Rows.Count(x => x.Award != ""), 0, "最低阵亡并列时不凭名单顺序授奖");
+            stats.ResetWeightsCommand.Execute(null);
+            SelfTests.Equal(stats.Weights.Sum(x => x.Value), 100, "恢复当前模式默认权重");
             editor.Show();
             await editor.Dispatcher.InvokeAsync(editor.UpdateLayout, DispatcherPriority.ApplicationIdle);
             Snapshot(editor, "player-notebook");

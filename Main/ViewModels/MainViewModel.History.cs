@@ -37,6 +37,7 @@ public sealed partial class MainViewModel
         var changed = _historyOwner?.Puuid != profile.Puuid;
         if (changed)
         {
+            HistoryAccountChanging?.Invoke(this, EventArgs.Empty);
             SelectedPersonalMatch = null;
             await StopPersonalDetailsAsync();
             ClearHistoryFilters();

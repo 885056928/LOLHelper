@@ -6,16 +6,20 @@ public sealed record ContributionRow(MatchPlayer Player, string Participation, s
     string Value, double BarWidth, PlayerNotebookViewModel? Notebook)
 {
     public bool CanEdit => Notebook is not null;
+    public string Score { get; init; } = "—";
+    public string Award { get; init; } = "";
+    public string ScoreHint { get; init; } = "";
 }
 
 public sealed record ContributionTeam(MatchTeamViewModel Team, IReadOnlyList<ContributionRow> Rows);
 
-public sealed class MatchStatsViewModel : ObservableObject
+public sealed partial class MatchStatsViewModel : ObservableObject
 {
     public MatchStatsViewModel(MatchDetailsViewModel details)
     {
         _details = details;
-        UpdateChart();
+        ResetWeightsCommand = new RelayCommand(ResetWeights);
+        ResetWeights(null);
     }
 
     #region 属性
@@ -23,7 +27,7 @@ public sealed class MatchStatsViewModel : ObservableObject
     private string _metric = "英雄伤害";
     public string Title => _details.Title;
     public IReadOnlyList<string> Metrics { get; } =
-        ["英雄伤害", "承伤", "金币", "治疗", "队友护盾", "视野", "对塔伤害", "控制秒数", "分均伤害", "分均经济", "分均补刀", "伤害/金币"];
+        ["英雄伤害", "承伤", "金币", "治疗", "队友护盾", "视野", "对塔伤害", "控制秒数", "分均伤害", "分均经济", "分均补刀", "伤害/金币", "综合评分"];
     public string Metric
     {
         get => _metric;
@@ -46,7 +50,7 @@ public sealed class MatchStatsViewModel : ObservableObject
     private void UpdateChart()
     {
         // 两队使用同一标尺。个人占比只在本队分母完整且非零时展示。
-        var maximum = _details.Players.Max(MetricValue);
+        var maximum = _details.Players.Select(MetricValue).DefaultIfEmpty().Max();
         var teams = new List<ContributionTeam>();
         foreach (var team in _details.Teams)
         {
@@ -56,12 +60,17 @@ public sealed class MatchStatsViewModel : ObservableObject
             foreach (var player in members.OrderByDescending(MetricValue))
             {
                 var value = MetricValue(player);
-                var title = value?.ToString(Metric.StartsWith("分均") || Metric == "伤害/金币" ? "0.##" : "N0") ?? "—";
+                var title = value?.ToString(Metric.StartsWith("分均") || Metric is "伤害/金币" or "综合评分" ? "0.##" : "N0") ?? "—";
                 rows.Add(new ContributionRow(player,
                     Participation(player, totals.Kills),
                     Share(player.DamageToChampions, totals.Damage), Share(player.GoldEarned, totals.Gold),
                     title, maximum > 0 && value.HasValue ? value.Value / maximum.Value : 0,
-                    _details.CreateNotebook(player)));
+                    _details.CreateNotebook(player))
+                {
+                    Score = _scores.TryGetValue(player, out var score) ? score.Value.ToString("0.0") : "—",
+                    Award = score?.Award ?? "",
+                    ScoreHint = score?.Hint ?? "本队可比较的数据不足或所有有效权重为零"
+                });
             }
             teams.Add(new ContributionTeam(team, rows));
         }
@@ -101,6 +110,7 @@ public sealed class MatchStatsViewModel : ObservableObject
         var minutes = record.DurationSeconds / 60d;
         return Metric switch
         {
+            "综合评分" => _scores.TryGetValue(player, out var score) ? score.Value : null,
             "英雄伤害" => player.DamageToChampions,
             "承伤" => player.DamageTaken,
             "金币" => player.GoldEarned,

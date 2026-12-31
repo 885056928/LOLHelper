@@ -9,6 +9,7 @@ public sealed record PlayerProfile(long SummonerId, string Puuid, string Name, i
 public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int ChampionId, string ChampionName,
     int QueueId, string Mode, bool? Win, int Kills, int Deaths, int Assists, int CreepScore, int DurationSeconds)
 {
+    public string GameVersion { get; init; } = "";
     public IReadOnlyList<int> ItemIds { get; init; } = [];
     public IReadOnlyList<int> SpellIds { get; init; } = [];
     public IReadOnlyList<int> PerkIds { get; init; } = [];
@@ -40,6 +41,7 @@ public sealed record MatchPlayer(string Team, int TeamId, string Name, bool IsSe
     public int? CrowdControlSeconds { get; init; }
     // 旧快照用 0 同时表示缺失和真实零值；不能据此补算占比。新快照另存原始字段是否存在。
     public bool HasKills { get; init; } = Record.Kills > 0;
+    public bool HasDeaths { get; init; } = Record.Deaths > 0;
     public bool HasAssists { get; init; } = Record.Assists > 0;
     public bool HasCreepScore { get; init; } = Record.CreepScore > 0;
     public string DisplayName => Name + (IsSelf ? "（本人）" : "");

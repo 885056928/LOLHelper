@@ -21,6 +21,7 @@ public sealed partial class MainViewModel : ObservableObject
         OpenRecentMatchCommand = new RelayCommand(OpenRecentMatch);
         DismissReportCommand = new RelayCommand(DismissReport);
         OpenReportCommand = new RelayCommand(OpenReport);
+        ReplayCommand = new RelayCommand(ExecuteReplay);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
         SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
@@ -40,6 +41,7 @@ public sealed partial class MainViewModel : ObservableObject
     private LcuClient? _api;
     private LcuEventListener? _events;
     public ChampionGuideViewModel Guide { get; } = new();
+    internal event EventHandler? HistoryAccountChanging;
     private readonly ReadyCheckAcceptanceState _acceptance = new();
     private readonly AutoMatchmakingState _autoMatchmaking = new();
     private readonly AutoHonorState _autoHonor = new();
@@ -133,6 +135,10 @@ public sealed partial class MainViewModel : ObservableObject
         set
         {
             if (!Set(ref _selectedPage, value)) return;
+            if (value != 1)
+            {
+                _replayCancellation?.Cancel();
+            }
             if (value == 1 && SelectedPersonalMatch is null) SelectedPersonalMatch = PersonalPageMatches.FirstOrDefault();
         }
     }
@@ -151,7 +157,15 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // 重建分页列表时 ListBox 会暂时回写 null；完成后统一恢复选择，避免重复加载详情。
             if (_updatingPersonalPage && value is null) return;
-            if (!Set(ref _selectedPersonalMatch, value)) return;
+            if (_selectedPersonalMatch?.GameId != value?.GameId)
+            {
+                _replayCancellation?.Cancel();
+            }
+            if (!Set(ref _selectedPersonalMatch, value))
+            {
+                return;
+            }
+            NotifyReplay();
             ReloadPersonalDetails();
         }
     }
@@ -290,11 +304,12 @@ public sealed partial class MainViewModel : ObservableObject
                     await StopMayhemRankingsAsync();
                     MayhemRankings.Clear();
                     await StopContentAsync();
+                    await StopPersonalDetailsAsync();
                     await StopSessionAsync();
                     _api?.Dispose();
                     _api = null;
+                    NotifyReplay();
                     ClearGameVersion();
-                    await StopPersonalDetailsAsync();
                     _profile = null;
                     _personalDetailsStopped = false;
                     if (_historyOwner is not null)
@@ -441,7 +456,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
         try
         {
-            var autoStart = await _api.CheckAndStartNextAsync(() => AutoStartEnabled && !_demo && honor.CanReturnToLobby, phase, _profile!.Puuid, token);
+            // 等待用户主动请求的回放时暂停自动开局，避免下载期间进入匹配。
+            var autoStart = await _api.CheckAndStartNextAsync(
+                () => AutoStartEnabled && !_demo && honor.CanReturnToLobby && _replayCancellation is null, phase, _profile!.Puuid, token);
             if (!string.IsNullOrWhiteSpace(autoStart)) Notice = string.IsNullOrWhiteSpace(honor.Message) ? autoStart : honor.Message + " " + autoStart;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
@@ -520,6 +537,7 @@ public sealed partial class MainViewModel : ObservableObject
         NotifyExperience();
         if (iconChanged)
         {
+            NotifyReplay();
             // 账号或头像 ID 变化时立即撤下旧图，不能暂时显示另一个账号或最近英雄的图片。
             ProfileIcon = null;
             ProfileIconStatus = "正在读取召唤师头像";
@@ -889,6 +907,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         // 停止期间不允许界面继续排入读取，防止关闭等待中产生失去所有权的新任务。
         _personalDetailsStopped = true;
+        await StopReplayAsync();
         if (_personalDetailsCancellation is not null) await _personalDetailsCancellation.CancelAsync();
         await _personalDetailsTask;
         _personalDetailsCancellation?.Dispose();
@@ -917,6 +936,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_phase == phase) return false;
         _phase = phase;
+        if (phase is not ("None" or "Lobby" or "EndOfGame"))
+        {
+            _replayCancellation?.Cancel();
+        }
+        NotifyReplay();
         ResetAugmentOverlayGame();
         if (phase != "ChampSelect") ApplyMayhemSelection(false);
         // 先清除上一阶段的名单，再通知窗口显示，避免短暂展示上一场或已过期的队伍。
@@ -965,6 +989,16 @@ public sealed partial class MainViewModel : ObservableObject
                 for (var index = 1; index < history.Length; index++)
                 {
                     var hero = demoChampions[index % demoChampions.Length];
+                    if (index is 4 or 7 or 10 or 12 or 13)
+                    {
+                        // 仅离线演示提供固定强化组合，便于从统计页反查对应的个人战绩。
+                        history[index] = history[index] with
+                        {
+                            QueueId = 2400,
+                            Mode = LcuJson.QueueName(2400),
+                            AugmentIds = index % 2 == 0 ? [1001, 1002, 1004] : [1001, 1005, 1006]
+                        };
+                    }
                     history[index] = history[index] with
                     {
                         ChampionId = hero,

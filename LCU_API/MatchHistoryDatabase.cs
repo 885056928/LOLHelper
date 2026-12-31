@@ -276,6 +276,8 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
                 old.TurretDamage.HasValue && !player.TurretDamage.HasValue ||
                 old.CrowdControlSeconds.HasValue && !player.CrowdControlSeconds.HasValue ||
                 old.HasKills && !player.HasKills || old.HasAssists && !player.HasAssists ||
+                old.HasDeaths && !player.HasDeaths ||
+                !string.IsNullOrWhiteSpace(old.Record.GameVersion) && string.IsNullOrWhiteSpace(player.Record.GameVersion) ||
                 old.HasCreepScore && !player.HasCreepScore ||
                 old.Record.Win.HasValue && !player.Record.Win.HasValue ||
                 old.Record.SpellIds.Count > 0 && player.Record.SpellIds.Count == 0 ||
