@@ -27,6 +27,32 @@ public partial class MainWindow : Window
         Closing += OnClosing;
     }
 
+    private async void OnSwitchChanged(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _viewModel.SaveSwitchesAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, MainViewModel.FriendlyError(ex), "开关保存失败");
+        }
+    }
+
+    private void OnSettings(object sender, RoutedEventArgs e)
+    {
+        var window = new Views.SettingsWindow(_viewModel.CreateSettings()) { Owner = this };
+        _viewModel.HistoryAccountChanging += window.OnAccountChanging;
+        try
+        {
+            window.ShowDialog();
+        }
+        finally
+        {
+            _viewModel.HistoryAccountChanging -= window.OnAccountChanging;
+        }
+    }
+
     private void OnAugmentStats(object sender, RoutedEventArgs e)
     {
         var dialog = new Views.AugmentStatsWindow(_viewModel.PersonalMatches) { Owner = this };
@@ -151,6 +177,7 @@ public partial class MainWindow : Window
         {
             await _lifetime.CancelAsync();
             await _monitor;
+            await _viewModel.PendingSwitchSave;
             await _augmentOverlayTask;
             await _viewModel.StopPersonalDetailsAsync();
         }

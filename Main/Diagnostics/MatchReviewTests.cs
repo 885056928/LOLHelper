@@ -59,6 +59,12 @@ internal static class MatchReviewTests
         {
             SelfTests.Equal(mock.Authorizations, 3, "复核战绩服务账号");
         }
+        mock.Mismatch = false;
+        mock.OtherAccount = false;
+        var probe = JsonSerializer.Serialize(await LiveProbe.ProbeMatchAsync(api, Owner, Game,
+            new MatchDetails(Game.GameId, people), default));
+        SelfTests.Equal(probe.Contains("Detailed") && probe.Contains("Ready") &&
+            !probe.Contains("private") && !probe.Contains("9876543210"), true, "诊断仅读取时间线与录像状态，不输出标识");
         await CheckCacheAndAiAsync(people, timeline, fallback, mock);
         await CheckWindowAsync();
     }
@@ -207,6 +213,8 @@ internal static class MatchReviewTests
                 }
                 content = path switch
                 {
+                    "/lol-replays/v1/configuration" when request.Method == HttpMethod.Get => """{"isReplaysEnabled":true}""",
+                    "/lol-replays/v1/metadata/9876543210" when request.Method == HttpMethod.Get => """{"gameId":9876543210,"state":"watch"}""",
                     "/lol-summoner/v1/current-summoner" => """{"puuid":"private-puuid","summonerId":77}""",
                     "/entitlements/v1/token" when OtherAccount => """{"accessToken":"temporary","subject":"other"}""",
                     "/entitlements/v1/token" => """{"accessToken":"temporary","subject":"private-puuid"}""",

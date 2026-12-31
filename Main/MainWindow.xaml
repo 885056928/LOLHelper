@@ -67,10 +67,10 @@
         <StackPanel Grid.Row="1">
           <Border Height="1" Margin="8,18,8,22" Background="{StaticResource BorderBrush}" />
           <TextBlock Text="快捷开关" Style="{StaticResource SectionHint}" />
-          <CheckBox x:Name="AutoAcceptCheckBox" Style="{StaticResource AssistantSwitch}" Content="自动接受对局" IsChecked="{Binding AutoAcceptEnabled}" AutomationProperties.Name="自动接受对局开关" ToolTip="找到对局时自动确认，可随时关闭。" />
-          <CheckBox x:Name="AugmentOverlayCheckBox" Style="{StaticResource AssistantSwitch}" Content="游戏内强化评级" IsChecked="{Binding AugmentOverlayEnabled}" ToolTip="{Binding AugmentOverlayStatus}" AutomationProperties.Name="游戏内强化评级开关" />
-          <CheckBox x:Name="AutoHonorCheckBox" Style="{StaticResource AssistantSwitch}" Content="自动点赞" IsChecked="{Binding AutoHonorEnabled}" AutomationProperties.Name="结束后自动点赞开关" ToolTip="对局结束优先点赞组队好友，其余随机队友。完成点赞后再自动返回房间。" />
-          <CheckBox x:Name="AutoStartCheckBox" Style="{StaticResource AssistantSwitch}" Content="自动开始对局" IsChecked="{Binding AutoStartEnabled}" AutomationProperties.Name="自动开始对局开关" ToolTip="结算后自动返回房间，等待 10 秒。本人为房主且队伍就绪时开始匹配，关闭即停止。" />
+          <CheckBox x:Name="AutoAcceptCheckBox" Style="{StaticResource AssistantSwitch}" Click="OnSwitchChanged" Content="自动接受对局" IsChecked="{Binding AutoAcceptEnabled}" AutomationProperties.Name="自动接受对局开关" ToolTip="找到对局时自动确认，可随时关闭。" />
+          <CheckBox x:Name="AugmentOverlayCheckBox" Style="{StaticResource AssistantSwitch}" Click="OnSwitchChanged" Content="游戏内强化评级" IsChecked="{Binding AugmentOverlayEnabled}" ToolTip="{Binding AugmentOverlayStatus}" AutomationProperties.Name="游戏内强化评级开关" />
+          <CheckBox x:Name="AutoHonorCheckBox" Style="{StaticResource AssistantSwitch}" Click="OnSwitchChanged" Content="自动点赞" IsChecked="{Binding AutoHonorEnabled}" AutomationProperties.Name="结束后自动点赞开关" ToolTip="对局结束优先点赞组队好友，其余随机队友。完成点赞后再自动返回房间。" />
+          <CheckBox x:Name="AutoStartCheckBox" Style="{StaticResource AssistantSwitch}" Click="OnSwitchChanged" Content="自动开始对局" IsChecked="{Binding AutoStartEnabled}" AutomationProperties.Name="自动开始对局开关" ToolTip="结算后自动返回房间，等待 10 秒。本人为房主且队伍就绪时开始匹配，关闭即停止。" />
         </StackPanel>
         <Border Grid.Row="3" Padding="8,16,8,4" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
           <StackPanel>
@@ -92,6 +92,7 @@
       </Grid>
     </Border>
     <DockPanel Grid.Column="1" Margin="20,0">
+      <Button DockPanel.Dock="Right" Content="设置" Click="OnSettings" Padding="14,6" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="偏好设置、玩家备注与本地数据" />
       <Button DockPanel.Dock="Right" Content="刷新数据" Command="{Binding RefreshCommand}" Padding="15,6" VerticalAlignment="Center" Foreground="{StaticResource PrimaryBrush}" />
       <TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" Margin="12,0" />
       <TextBlock Text="{Binding PhaseText}" Foreground="{StaticResource PrimaryBrush}" FontWeight="SemiBold" FontSize="16" />

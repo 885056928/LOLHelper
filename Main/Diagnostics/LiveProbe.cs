@@ -62,6 +62,40 @@ internal static class LiveProbe
             result.Database.UpdatedAt, Count = result.Database.Entries.Count });
     }
 
+    internal static async Task<object> ProbeMatchAsync(LcuClient api, PlayerProfile player, MatchRecord? match,
+        MatchDetails? details, CancellationToken token)
+    {
+        var replay = "Skipped";
+        var timeline = "Skipped";
+        MatchTimeline? data = null;
+        if (match is { GameId: > 0 })
+        {
+            // 可选接口单独报告，不记录账号、场次、令牌、原始响应或错误正文。
+            try
+            {
+                replay = await api.ProbeReplayAsync(match.GameId, token);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                replay = ex.GetType().Name;
+            }
+            if (details?.Players.Count > 0 && details.GameId == match.GameId)
+            {
+                try
+                {
+                    data = await api.GetTimelineAsync(player, match, details.Players, token);
+                    timeline = data.Detailed ? "Detailed" : "Local";
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                {
+                    timeline = ex.GetType().Name;
+                }
+            }
+        }
+        return new { Replay = replay, Timeline = timeline, Frames = data?.Frames.Count ?? 0,
+            Events = data?.Events.Count ?? 0, Positions = data?.Positions.Count ?? 0 };
+    }
+
     public static async Task<string> RunAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
@@ -87,7 +121,9 @@ internal static class LiveProbe
         var roster = await api.GetRosterAsync(phase, player, timeout.Token);
         stage = "读取历史对局全员详情";
         var details = history.Count > 0 ? await api.GetMatchDetailsAsync(history[0].GameId, player, timeout.Token) : null;
+        var diagnostics = await ProbeMatchAsync(api, player, history.FirstOrDefault(), details, timeout.Token);
         return JsonSerializer.Serialize(new { Status = "Passed", Phase = phase, HistoryCount = history.Count,
+            MatchDiagnostics = diagnostics,
             ProfileIconLoaded = profileIcon is not null, ProfileIconWidth = profileIcon?.PixelWidth ?? 0,
             ProfileIconHeight = profileIcon?.PixelHeight ?? 0,
             ProfileExperienceAvailable = profileModel.HasProfileExperience,

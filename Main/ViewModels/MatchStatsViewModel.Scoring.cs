@@ -44,6 +44,8 @@ public sealed partial class MatchStatsViewModel
     private sealed record PlayerScore(double Value, string Award, string Hint);
     private readonly Dictionary<MatchPlayer, PlayerScore> _scores = new(ReferenceEqualityComparer.Instance);
     public IReadOnlyList<ScoreWeight> Weights { get; private set; } = [];
+    private bool IsAram => _details.Players.FirstOrDefault()?.Record.QueueId is 450 or 2400;
+    public bool CanSaveWeights => _details.SettingsOwner is not null;
     public string ScoringHint => "仅按本队终局数据比较，50 分为队内均值，每个标准差折算 20 分。参团看击杀与助攻，生存看较少阵亡，支援看控制、视野和队友护盾。\n某项有缺失或全队相同则跳过，其他权重按比例分配。胜方最高为 MVP，败方最高为 SVP。并列或胜负不明确时不授予。";
     #endregion
 
@@ -54,17 +56,32 @@ public sealed partial class MatchStatsViewModel
     #region 方法
     private void ResetWeights(object? parameter)
     {
-        // 大乱斗侧重持续团战，峡谷保留经济和推塔权重。仅调整当前分析窗口，不改写历史数据。
-        var aram = _details.Players.FirstOrDefault()?.Record.QueueId is 450 or 2400;
+        LoadWeights(AssistantSettings.Defaults);
+    }
+
+    internal async Task SaveWeightsAsync()
+    {
+        if (_details.SettingsOwner is { } owner)
+        {
+            var settings = owner.Preferences;
+            var weights = Weights.Select(w => w.Value).ToArray();
+            await owner.SavePreferencesAsync(IsAram ? settings with { AramWeights = weights } : settings with { RiftWeights = weights });
+        }
+    }
+
+    private void LoadWeights(AssistantSettings settings)
+    {
+        // 两套权重分别保存，不改写历史终局数据。
+        var values = IsAram ? settings.AramWeights : settings.RiftWeights;
         Weights =
         [
-            new ScoreWeight("参团", 25, CalculateScores, p => p.HasKills && p.HasAssists ? (double)p.Record.Kills + p.Record.Assists : null),
-            new ScoreWeight("输出", aram ? 30 : 25, CalculateScores, p => p.DamageToChampions),
-            new ScoreWeight("生存", 15, CalculateScores, p => p.HasDeaths ? -p.Record.Deaths : null),
-            new ScoreWeight("承伤", aram ? 10 : 5, CalculateScores, p => p.DamageTaken),
-            new ScoreWeight("经济", aram ? 5 : 10, CalculateScores, p => p.GoldEarned),
-            new ScoreWeight("支援", 10, CalculateScores, p => p.CrowdControlSeconds, p => p.VisionScore, p => p.AllyShielding),
-            new ScoreWeight("推塔", aram ? 5 : 10, CalculateScores, p => p.TurretDamage)
+            new ScoreWeight("参团", values[0], CalculateScores, p => p.HasKills && p.HasAssists ? (double)p.Record.Kills + p.Record.Assists : null),
+            new ScoreWeight("输出", values[1], CalculateScores, p => p.DamageToChampions),
+            new ScoreWeight("生存", values[2], CalculateScores, p => p.HasDeaths ? -p.Record.Deaths : null),
+            new ScoreWeight("承伤", values[3], CalculateScores, p => p.DamageTaken),
+            new ScoreWeight("经济", values[4], CalculateScores, p => p.GoldEarned),
+            new ScoreWeight("支援", values[5], CalculateScores, p => p.CrowdControlSeconds, p => p.VisionScore, p => p.AllyShielding),
+            new ScoreWeight("推塔", values[6], CalculateScores, p => p.TurretDamage)
         ];
         OnPropertyChanged(nameof(Weights));
         CalculateScores();

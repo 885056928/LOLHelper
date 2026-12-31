@@ -15,9 +15,7 @@ internal static class ReviewAiClient
         IReadOnlyList<string> facts, CancellationToken token, HttpMessageHandler? handler = null)
     {
         token.ThrowIfCancellationRequested();
-        if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out var endpoint) ||
-            endpoint.UserInfo.Length > 0 || endpoint.Query.Length > 0 || endpoint.Fragment.Length > 0 ||
-            !(endpoint.Scheme == "https" || endpoint.Scheme == "http" && endpoint.IsLoopback))
+        if (!LCU_API.AssistantSettings.TryGetEndpoint(address, out var endpoint))
         {
             throw new ArgumentException("请输入 HTTPS 服务地址，本机服务也可使用 HTTP。地址中请勿包含密钥或查询参数。");
         }

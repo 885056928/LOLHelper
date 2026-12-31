@@ -12,6 +12,8 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
     private string _state = "正在读取该场对局的全员详情…";
     private IReadOnlyList<MatchTeamViewModel> _teams = [];
     public bool HasPlayers => Players.Count > 0;
+    internal MainViewModel? SettingsOwner { get; init; }
+    internal Action<MatchRecord>? CompletePersonalRecord { get; init; }
     internal bool Demo => demo;
     internal bool CanRefreshTimeline => !demo && self is not null;
     public string StartedAtText => match.StartedAtText;
@@ -64,6 +66,11 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
                 details = result;
             }
             token.ThrowIfCancellationRequested();
+            if (!demo && self is not null && details.PersonalRecord(self.Puuid) is { } personal)
+            {
+                UpdateSummary(personal);
+                CompletePersonalRecord?.Invoke(personal);
+            }
             Players.Clear();
             foreach (var player in details.Players)
                 Players.Add(player with { Record = player.Record with
@@ -87,6 +94,19 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
         {
             IsLoading = false;
         }
+    }
+
+    internal void UpdateSummary(MatchRecord updated)
+    {
+        var merged = match.CompleteFrom(updated);
+        if (merged == match)
+        {
+            return;
+        }
+        match = merged;
+        OnPropertyChanged(nameof(StartedAtText));
+        OnPropertyChanged(nameof(DurationText));
+        OnPropertyChanged(nameof(Title));
     }
 
     internal PlayerNotebookViewModel? CreateNotebook(MatchPlayer player)

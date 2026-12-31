@@ -53,6 +53,11 @@ public partial class App : Application
             var snapshotPath = ArgumentValue(e.Args, "--snapshot");
             var demo = e.Args.Contains("--demo") || snapshotPath is not null;
             var model = new MainViewModel(demo ? null : new LCU_API.MatchHistoryDatabase());
+            if (!demo && !e.Args.Contains("--mayhem-rankings"))
+            {
+                // 第一轮监控前先恢复开关，避免用默认值发出用户已经关闭的操作。
+                await model.RestoreSettingsAsync();
+            }
             if (demo && !e.Args.Contains("--offline")) model.LoadDemo(e.Args.Contains("--analysis") ? "ChampSelect" : "GameStart");
             if (ArgumentValue(e.Args, "--category") is { } category) model.IconLibrary.Category = category;
             if (ArgumentValue(e.Args, "--search") is { } search) model.IconLibrary.SearchTerm = search;

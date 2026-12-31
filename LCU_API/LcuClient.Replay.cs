@@ -41,6 +41,31 @@ public sealed partial class LcuClient
         await SendReplayActionAsync(match.GameId, "watch", token);
     }
 
+    /// <summary>诊断只读配置及指定场次的元数据，不触发下载或播放。</summary>
+    public async Task<string> ProbeReplayAsync(long gameId, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(gameId);
+        var config = (await ReadAsync("/lol-replays/v1/configuration", "读取回放配置", token))!.Value;
+        if (LcuJson.Get(config, "isReplaysEnabled").ValueKind != JsonValueKind.True)
+        {
+            return "Disabled";
+        }
+        try
+        {
+            return await ReadReplayStateAsync(gameId, token) switch
+            {
+                "" => "NoMetadata",
+                "watch" => "Ready",
+                "checking" or "downloading" => "Pending",
+                _ => "Other"
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            return "Unavailable";
+        }
+    }
+
     private async Task CheckReplayAsync(PlayerProfile owner, string version, CancellationToken token)
     {
         var config = (await ReadAsync("/lol-replays/v1/configuration", "读取回放配置", token))!.Value;

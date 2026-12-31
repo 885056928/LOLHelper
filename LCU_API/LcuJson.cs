@@ -58,8 +58,9 @@ public static class LcuJson
                 teamId == 100 ? "蓝方" : teamId == 200 ? "红方" : $"队伍 {teamId}";
             var name = RiotName(player);
             var stats = Get(participant, "stats");
+            var record = ParseMatchRecord(root, participant);
             return new MatchPlayer(team, teamId, string.IsNullOrWhiteSpace(name) ? "身份未提供" : name, IsSelf(player),
-                ParseMatchRecord(root, participant),
+                record,
                 OptionalStat(stats, "totalDamageDealtToChampions"), OptionalStat(stats, "goldEarned"))
             {
                 ParticipantId = OptionalStat(participant, "participantId"),
@@ -70,10 +71,10 @@ public static class LcuJson
                 VisionScore = OptionalStat(stats, "visionScore"),
                 TurretDamage = OptionalStat(stats, "damageDealtToTurrets"),
                 CrowdControlSeconds = OptionalStat(stats, "timeCCingOthers"),
-                HasKills = OptionalStat(stats, "kills").HasValue,
-                HasDeaths = OptionalStat(stats, "deaths").HasValue,
-                HasAssists = OptionalStat(stats, "assists").HasValue,
-                HasCreepScore = OptionalStat(stats, "totalMinionsKilled").HasValue
+                HasKills = record.HasKills,
+                HasDeaths = record.HasDeaths,
+                HasAssists = record.HasAssists,
+                HasCreepScore = record.HasCreepScore
             };
         }).OrderBy(x => x.TeamId).ToArray();
         return new MatchDetails(Number(root, "gameId"), players);
@@ -101,6 +102,10 @@ public static class LcuJson
             (int)Number(stats, "assists"), (int)(Number(stats, "totalMinionsKilled") + Number(stats, "neutralMinionsKilled")),
             (int)Number(game, "gameDuration"))
         {
+            HasKills = OptionalStat(stats, "kills").HasValue,
+            HasDeaths = OptionalStat(stats, "deaths").HasValue,
+            HasAssists = OptionalStat(stats, "assists").HasValue,
+            HasCreepScore = OptionalStat(stats, "totalMinionsKilled").HasValue,
             GameVersion = Text(game, "gameVersion"),
             PlatformId = Text(game, "platformId").ToUpperInvariant(),
             // 空装备槽保留原位置；缺少字段时保留空集合，界面明确表示接口未提供。

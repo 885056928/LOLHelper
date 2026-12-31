@@ -19,7 +19,7 @@ public sealed partial class MatchStatsViewModel : ObservableObject
     {
         _details = details;
         ResetWeightsCommand = new RelayCommand(ResetWeights);
-        ResetWeights(null);
+        LoadWeights(_details.SettingsOwner?.Preferences ?? AssistantSettings.Defaults);
     }
 
     #region 属性

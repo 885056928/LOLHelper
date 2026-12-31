@@ -25,6 +25,17 @@ internal static class MatchHistoryDatabaseTests
             Check(history.Count == 200 && handler.Ends.SequenceEqual([199]), "首次读取200局");
             var unchanged = await db.SyncAsync(api, account, account, history, default);
             Check(ReferenceEquals(unchanged, history) && handler.Ends.SequenceEqual([199, 4]), "没有新局时只校验一次最新范围");
+            var original = history[0];
+            var repaired = original.CompleteFrom(original with { Deaths = 4, Assists = 6, HasAssists = true, ItemIds = [1002, 1003] });
+            Check(repaired.Deaths == 0 && repaired.Assists == 6 && repaired.ItemIds[0] == 1001,
+                "真实零阵亡不能被覆盖，补回未提供的助攻，拒绝冲突装备");
+            handler.IncludeAugments = true;
+            history = await db.SyncAsync(api, account, account, history, default);
+            Check(history[0].AugmentIds.SequenceEqual([1325]) && history.Count == 200, "同编号列表补回迟到强化");
+            handler.IncludeAugments = false;
+            history = await db.SyncAsync(api, account, account, history, default);
+            Check(history[0].AugmentIds.SequenceEqual([1325]) &&
+                (await db.ReadHistoryAsync(account, account, default))[0].AugmentIds.SequenceEqual([1325]), "降级响应保留已有强化");
             handler.Latest = 203;
             history = await db.SyncAsync(api, account, account, history, default);
             Check(history.Count == 203 && history[0].GameId == 203 && history[^1].GameId == 1 && handler.Ends[^1] == 4,
@@ -180,6 +191,7 @@ internal static class MatchHistoryDatabaseTests
     {
         public int Latest = 200;
         public bool Fail;
+        public bool IncludeAugments;
         public List<int> Ends { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -195,6 +207,7 @@ internal static class MatchHistoryDatabaseTests
                     participantId = i, teamId = i <= 5 ? 100 : 200, championId = 103,
                     stats = new
                     {
+                        playerAugment1 = IncludeAugments ? 1325 : 0,
                         win = true, kills = id, deaths = 0, item0 = 1001, perk0 = 8005,
                         totalDamageTaken = "18000", totalHeal = 0, totalDamageShieldedOnTeammates = 210,
                         visionScore = 17, damageDealtToTurrets = 3284, timeCCingOthers = 9

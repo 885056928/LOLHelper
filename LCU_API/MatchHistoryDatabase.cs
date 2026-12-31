@@ -74,15 +74,36 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
             throw;
         }
 
-        var known = cached.Select(x => x.GameId).ToHashSet();
-        var added = incoming.Where(x => known.Add(x.GameId)).ToArray();
+        // 结算摘要往往先于完整列表到达，旧编号也可能补回本局强化或版本。
+        var records = cached.ToDictionary(x => x.GameId);
+        var changes = new Dictionary<long, MatchRecord>();
+        foreach (var item in incoming)
+        {
+            var updated = item;
+            if (records.TryGetValue(item.GameId, out var existing))
+            {
+                updated = existing.CompleteFrom(item);
+                if (updated == existing)
+                {
+                    continue;
+                }
+            }
+            records[item.GameId] = updated;
+            changes[item.GameId] = updated;
+        }
+        var added = changes.Values.ToArray();
         // 写入曾失败时，内存中的对局可能尚未落盘。恢复后用主键去重补写，避免增量检查跳过它们。
         var pending = Warning is null ? added : added.Concat(cached).ToArray();
         if (await SaveHistoryAsync(owner, player, pending, incoming.Count == 0 ? "empty" : "ok", token) && personal)
+        {
             Warning = null;
+        }
         token.ThrowIfCancellationRequested();
-        if (added.Length == 0) return cached;
-        var merged = added.Concat(cached).OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.GameId);
+        if (added.Length == 0)
+        {
+            return cached;
+        }
+        var merged = records.Values.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.GameId);
         return (personal ? merged : merged.Take(RecentLimit)).ToArray();
     }
 
@@ -94,7 +115,7 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
         return AccessAsync(connection =>
         {
             using var command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO LeaguePoints VALUES ($owner,$game,$delta) ON CONFLICT(Owner,GameId) DO UPDATE SET Delta=excluded.Delta";
+            command.CommandText = "INSERT INTO LeaguePoints VALUES ($owner,$game,$delta) ON CONFLICT(Owner,GameId) DO NOTHING";
             command.Parameters.AddWithValue("$owner", owner.Puuid);
             command.Parameters.AddWithValue("$game", gameId);
             command.Parameters.AddWithValue("$delta", delta);
@@ -108,8 +129,9 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
         return SaveHistoryAsync(owner, owner, [match], "ok", token);
     }
 
-    private Task<bool> SaveHistoryAsync(PlayerProfile owner, PlayerProfile player, MatchRecord[] added, string status, CancellationToken token) =>
-        AccessAsync(connection =>
+    private Task<bool> SaveHistoryAsync(PlayerProfile owner, PlayerProfile player, MatchRecord[] added, string status, CancellationToken token)
+    {
+        return AccessAsync(connection =>
         {
             using var transaction = connection.BeginTransaction();
             using var command = connection.CreateCommand();
@@ -126,29 +148,51 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
             command.Parameters.AddWithValue("$time", DateTime.UtcNow.Ticks);
             command.Parameters.AddWithValue("$status", status);
             command.ExecuteNonQuery();
-            command.CommandText = """
-                INSERT INTO Matches VALUES ($owner,$id,$queue,$duration) ON CONFLICT DO NOTHING;
-                INSERT INTO PlayerMatches VALUES ($owner,$player,$id,$started,$record) ON CONFLICT DO NOTHING;
-                """;
-            var id = command.Parameters.Add("$id", SqliteType.Integer);
-            var queue = command.Parameters.Add("$queue", SqliteType.Integer);
-            var duration = command.Parameters.Add("$duration", SqliteType.Integer);
-            var started = command.Parameters.Add("$started", SqliteType.Integer);
-            var record = command.Parameters.Add("$record", SqliteType.Text);
             foreach (var match in added)
             {
                 token.ThrowIfCancellationRequested();
-                id.Value = match.GameId;
-                queue.Value = match.QueueId;
-                duration.Value = match.DurationSeconds;
-                started.Value = match.StartedAt.UtcTicks;
-                record.Value = JsonSerializer.Serialize(match, Json);
-                command.ExecuteNonQuery();
+                command.Parameters.Clear();
+                command.Parameters.AddWithValue("$owner", owner.Puuid);
+                command.Parameters.AddWithValue("$player", player.Puuid);
+                WriteMatch(command, match, false);
             }
             token.ThrowIfCancellationRequested();
             transaction.Commit();
             return true;
         }, false, token);
+    }
+
+    private static void WriteMatch(SqliteCommand command, MatchRecord match, bool existingOnly)
+    {
+        // 在写事务内重新比较，防止详情刷新、战报与列表的旧快照相互覆盖。
+        command.Parameters.AddWithValue("$id", match.GameId);
+        command.CommandText = "SELECT Record FROM PlayerMatches WHERE Owner=$owner AND Player=$player AND GameId=$id";
+        var saved = command.ExecuteScalar() as string;
+        if (saved is not null)
+        {
+            var previous = Decode<MatchRecord>(saved);
+            match = previous.CompleteFrom(match);
+            if (match == previous)
+            {
+                return;
+            }
+        }
+        else if (existingOnly)
+        {
+            return;
+        }
+        command.CommandText = """
+            INSERT INTO Matches VALUES ($owner,$id,$queue,$duration)
+            ON CONFLICT(Owner,GameId) DO UPDATE SET Duration=excluded.Duration WHERE Duration<=0 AND excluded.Duration>0;
+            INSERT INTO PlayerMatches VALUES ($owner,$player,$id,$started,$record)
+            ON CONFLICT(Owner,Player,GameId) DO UPDATE SET Started=excluded.Started,Record=excluded.Record;
+            """;
+        command.Parameters.AddWithValue("$queue", match.QueueId);
+        command.Parameters.AddWithValue("$duration", match.DurationSeconds);
+        command.Parameters.AddWithValue("$started", match.StartedAt.UtcTicks);
+        command.Parameters.AddWithValue("$record", JsonSerializer.Serialize(match, Json));
+        command.ExecuteNonQuery();
+    }
 
     /// <summary>离线时不提供读取委托。详情按账号保存，避免不同玩家看到相同的本人标记。</summary>
     public async Task<MatchDetails?> GetDetailsAsync(PlayerProfile owner, long gameId,
@@ -234,6 +278,13 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
                 data.Value = JsonSerializer.Serialize(details.Players[i], Json);
                 command.ExecuteNonQuery();
             }
+            if (details.PersonalRecord(owner.Puuid) is { } personal)
+            {
+                command.Parameters.Clear();
+                command.Parameters.AddWithValue("$owner", owner.Puuid);
+                command.Parameters.AddWithValue("$player", owner.Puuid);
+                WriteMatch(command, personal, true);
+            }
             token.ThrowIfCancellationRequested();
             transaction.Commit();
             return details;
@@ -283,8 +334,8 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
                 old.Record.SpellIds.Count > 0 && player.Record.SpellIds.Count == 0 ||
                 old.Record.PerkIds.Count > 0 && player.Record.PerkIds.Count == 0 ||
                 old.Record.MasteryIds.Count > 0 && player.Record.MasteryIds.Count == 0 ||
-                old.Record.ItemIds.Count > 0 && player.Record.ItemIds.Count == 0 ||
-                old.Record.AugmentIds.Count > 0 && player.Record.AugmentIds.Count == 0)
+                old.Record.ItemIds.Count(id => id > 0) > player.Record.ItemIds.Count(id => id > 0) ||
+                old.Record.AugmentIds.Count > player.Record.AugmentIds.Count)
             {
                 return true;
             }
@@ -311,6 +362,7 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
                 {
                     using var command = connection.CreateCommand();
                     command.CommandText = """
+                        CREATE TABLE IF NOT EXISTS Preferences(Id INTEGER PRIMARY KEY CHECK(Id=1), Data TEXT NOT NULL);
                         CREATE TABLE IF NOT EXISTS Players(Owner TEXT, Player TEXT, Profile TEXT NOT NULL, PRIMARY KEY(Owner,Player));
                         CREATE TABLE IF NOT EXISTS MatchTimelines(Owner TEXT NOT NULL, GameId INTEGER NOT NULL, Data TEXT NOT NULL, PRIMARY KEY(Owner,GameId));
                         CREATE TABLE IF NOT EXISTS LeaguePoints(Owner TEXT NOT NULL, GameId INTEGER NOT NULL, Delta INTEGER NOT NULL, PRIMARY KEY(Owner,GameId));

@@ -53,21 +53,61 @@ public sealed partial class MainViewModel
             ReloadPersonalDetails();
     }
 
+    private Action<MatchRecord> CreateHistoryUpdater(string? owner)
+    {
+        // 详情窗口可以跨越账号切换，回填前重新检查归属。
+        return match =>
+        {
+            if (owner is not null && _historyOwner?.Puuid == owner)
+            {
+                CompletePersonalHistory(match);
+            }
+        };
+    }
+
+    private void CompletePersonalHistory(MatchRecord match)
+    {
+        var saved = PersonalMatches.FirstOrDefault(x => x.GameId == match.GameId);
+        if (saved is null)
+        {
+            return;
+        }
+        var updated = saved.CompleteFrom(match);
+        if (updated != saved)
+        {
+            PersonalMatches[PersonalMatches.IndexOf(saved)] = updated with
+            {
+                ChampionName = GameIconCatalog.ChampionName(updated.ChampionId, updated.ChampionName)
+            };
+            if (saved.StartedAt != updated.StartedAt)
+            {
+                ShowPersonalHistory(PersonalMatches.OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.GameId).ToArray());
+            }
+            else
+            {
+                NotifyPersonalSummary();
+            }
+        }
+    }
+
     private void ShowPersonalHistory(IReadOnlyList<MatchRecord> history)
     {
         var selectedGameId = SelectedPersonalMatch?.GameId;
+        // 请求在途时详情或胜点可能已补齐，保留这些较晚到达的字段。
+        var latest = PersonalMatches.ToDictionary(x => x.GameId);
         PersonalMatches.Clear();
         // 同步请求可能早于结算完成，保留已经核实的本局和稍后到达的胜点。
         if (ReportMatch is { } report && !history.Any(x => x.GameId == report.GameId))
         {
             history = history.Append(report).OrderByDescending(x => x.StartedAt).ToArray();
         }
-        foreach (var match in history)
+        foreach (var item in history)
         {
+            var match = latest.TryGetValue(item.GameId, out var saved) ? saved.CompleteFrom(item) : item;
             PersonalMatches.Add(match with
             {
                 ChampionName = GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName),
-                LeaguePointsDelta = match.GameId == _reportGame.Id ? _reportPoints ?? match.LeaguePointsDelta : match.LeaguePointsDelta
+                LeaguePointsDelta = match.LeaguePointsDelta ?? (match.GameId == _reportGame.Id ? _reportPoints : null)
             });
         }
         NotifyPersonalSummary(selectedGameId);

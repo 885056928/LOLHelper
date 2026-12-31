@@ -156,7 +156,11 @@ public sealed partial class MainViewModel : ObservableObject
         set
         {
             // 重建分页列表时 ListBox 会暂时回写 null；完成后统一恢复选择，避免重复加载详情。
-            if (_updatingPersonalPage && value is null) return;
+            if (_updatingPersonalPage && value is null)
+            {
+                return;
+            }
+            var keepDetails = value is not null && value.GameId == _selectedPersonalMatch?.GameId && PersonalDetails is not null;
             if (_selectedPersonalMatch?.GameId != value?.GameId)
             {
                 _replayCancellation?.Cancel();
@@ -166,7 +170,15 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             }
             NotifyReplay();
-            ReloadPersonalDetails();
+            if (keepDetails)
+            {
+                // 补全选中的摘要时保留正在加载的同场详情，避免反复读取。
+                PersonalDetails!.UpdateSummary(value!);
+            }
+            else
+            {
+                ReloadPersonalDetails();
+            }
         }
     }
     public MatchDetailsViewModel? PersonalDetails { get => _personalDetails; private set => Set(ref _personalDetails, value); }
@@ -651,7 +663,11 @@ public sealed partial class MainViewModel : ObservableObject
                     var history = _historyDatabase is null ? await api.GetPersonalHistoryAsync(_profile!, token)
                         : await _historyDatabase.SyncAsync(api, _profile!, _profile!, existing, token);
                     token.ThrowIfCancellationRequested();
-                    if (!ReferenceEquals(history, existing)) ShowPersonalHistory(history);
+                    if (!ReferenceEquals(history, existing))
+                    {
+                        ShowPersonalHistory(history);
+                    }
+                    await RecoverReportAsync(api, _profile!, token);
                     PersonalState = _historyDatabase?.Warning ?? (history.Count == 0 ? "暂无个人战绩。" : $"已读取 {history.Count} 局 · 全部模式 · 时间为北京时间");
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
@@ -865,8 +881,14 @@ public sealed partial class MainViewModel : ObservableObject
         return loaded == 0 ? "等待公开战绩" : $"已读取 {loaded}/{players.Length} 人 · " + PlayerRowViewModel.Summarize(players.SelectMany(x => x.Matches));
     }
 
-    internal MatchDetailsViewModel CreateMatchDetails(MatchRecord match, bool refresh = false) =>
-        new(match, _profile ?? _historyOwner, _demo, _historyDatabase, _profile is null, refresh);
+    internal MatchDetailsViewModel CreateMatchDetails(MatchRecord match, bool refresh = false)
+    {
+        return new MatchDetailsViewModel(match, _profile ?? _historyOwner, _demo, _historyDatabase, _profile is null, refresh)
+        {
+            CompletePersonalRecord = CreateHistoryUpdater(_historyOwner?.Puuid),
+            SettingsOwner = CanSaveSettings ? this : null
+        };
+    }
 
     private void NotifyExperience()
     {

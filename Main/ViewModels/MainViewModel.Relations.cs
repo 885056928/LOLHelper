@@ -81,6 +81,10 @@ public sealed partial class MainViewModel
                     ct => api.GetMatchDetailsAsync(gameId, owner, ct), token, refresh: true);
                 if (data?.Players.Count > 0 && data.RefreshNotice is null)
                 {
+                    if (data.PersonalRecord(owner.Puuid) is { } personal)
+                    {
+                        CompletePersonalHistory(personal);
+                    }
                     fetched = true;
                 }
                 else

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using System.Windows.Threading;
 using LCU_API;
 using Main.ViewModels;
@@ -97,6 +98,16 @@ internal static class GameAssistantTests
             var other = Owner with { Puuid = "other" };
             await database.SaveReportMatchAsync(other, saved, default);
             SelfTests.Equal((await database.ReadHistoryAsync(other, other, default)).Single().LeaguePointsDelta, null, "同局胜点按账号隔离");
+            var resumed = new MainViewModel(database);
+            await resumed.RestoreHistoryAsync(default);
+            await resumed.RecoverReportAsync(api, other, default);
+            SelfTests.Equal(resumed.PersonalMatches.Single().LeaguePointsDelta, null, "账号复核失败不写入同场他人胜点");
+            handler.CurrentOwner = other.Puuid;
+            await resumed.RecoverReportAsync(api, other, default);
+            handler.CurrentOwner = Owner.Puuid;
+            SelfTests.Equal(resumed.PersonalMatches.Single().LeaguePointsDelta, 23, "重启后同局通知补齐胜点");
+            await database.SaveLeaguePointsAsync(other, saved.GameId, -9, default);
+            SelfTests.Equal((await database.ReadHistoryAsync(other, other, default)).Single().LeaguePointsDelta, 23, "重复通知保留已确认胜点");
             var window = new MainWindow(model, demo: true) { Width = 1000, Height = 680, ShowActivated = false };
             try
             {
@@ -121,6 +132,15 @@ internal static class GameAssistantTests
             await model.ObserveReportAsync(api, Owner, "EndOfGame", default);
             await model.StopReportAsync();
             SelfTests.Equal(model.ReportMatch is null && !model.ReportVisible && model.ReportTask.IsCompleted, true, "切换账号等待并清除旧战报");
+
+            handler.Mayhem = true;
+            await api.GetRosterAsync("GameStart", Owner, default);
+            await model.ObserveReportAsync(api, Owner, "GameStart", default);
+            await model.ObserveReportAsync(api, Owner, "Lobby", default);
+            await model.ReportTask.WaitAsync(TimeSpan.FromSeconds(8));
+            var finished = (await database.ReadHistoryAsync(Owner, Owner, default)).Single(x => x.GameId == 2002);
+            SelfTests.Equal(finished.AugmentIds.SequenceEqual([1325]) && model.ReportMatch?.AugmentIds.Count == 1 &&
+                model.PersonalMatches.Single(x => x.GameId == 2002).AugmentIds.Count == 1, true, "迟到强化联动战报、个人列表与磁盘");
         }
         finally
         {
@@ -131,6 +151,9 @@ internal static class GameAssistantTests
 
     private sealed class Fixture : HttpMessageHandler
     {
+        public string CurrentOwner { get; set; } = Owner.Puuid;
+        public bool Mayhem { get; set; }
+        private int _mayhemDetails;
         public int BuildRequests { get; private set; }
         public string LastBuild { get; private set; } = "";
         public int DetailsRequests { get; private set; }
@@ -173,6 +196,16 @@ internal static class GameAssistantTests
                     "skills":[{"order":["W","Q","E","Q","Q","R","Q","W","Q","W","R","W","W","E","E"],"play":10}]}}
                     """;
             }
+            else if (path == "/lol-match-history/v1/games/2002")
+            {
+                var augment = ++_mayhemDetails > 1 ? 1325 : 0;
+                body = $$$"""
+                    {"gameId":2002,"gameCreation":1798502000000,"gameDuration":1130,"queueId":2400,
+                     "participantIdentities":[{"participantId":1,"player":{"puuid":"demo-0"}}],
+                     "participants":[{"participantId":1,"teamId":100,"championId":103,
+                        "stats":{"win":true,"kills":5,"playerAugment1":{{{augment}}} } }]}
+                    """;
+            }
             else if (path == "/lol-match-history/v1/games/2001")
             {
                 DetailsRequests++;
@@ -187,6 +220,8 @@ internal static class GameAssistantTests
             {
                 body = path switch
                 {
+                    "/lol-summoner/v1/current-summoner" => JsonSerializer.Serialize(new { puuid = CurrentOwner, summonerId = 1 }),
+                    "/lol-gameflow/v1/session" when Mayhem => """{"gameData":{"gameId":2002,"queue":{"id":2400}}}""",
                     "/lol-gameflow/v1/session" => """{"gameData":{"gameId":2001,"queue":{"id":420}}}""",
                     "/lol-champ-select/v1/session" => """{"localPlayerCellId":0,"myTeam":[{"cellId":0,"championId":103,"assignedPosition":"middle"}]}""",
                     "/lol-ranked/v1/current-lp-change-notification" => $$"""

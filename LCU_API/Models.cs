@@ -16,8 +16,69 @@ public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int Cham
     public IReadOnlyList<int> PerkIds { get; init; } = [];
     public IReadOnlyList<int> MasteryIds { get; init; } = [];
     public IReadOnlyList<int> AugmentIds { get; init; } = [];
+    // 旧摘要没有字段存在标记。非零记录仍视为已知，新记录从接口保留真实零值。
+    public bool HasKills { get; init; } = Kills > 0;
+    public bool HasDeaths { get; init; } = Deaths > 0;
+    public bool HasAssists { get; init; } = Assists > 0;
+    public bool HasCreepScore { get; init; } = CreepScore > 0;
     [System.Text.Json.Serialization.JsonIgnore]
     public int? LeaguePointsDelta { get; init; }
+
+    /// <summary>只补充同一玩家同一场的缺项，不拼接两套装备或推测缺失的胜点。</summary>
+    public MatchRecord CompleteFrom(MatchRecord incoming)
+    {
+        if (GameId != incoming.GameId || QueueId != incoming.QueueId ||
+            ChampionId > 0 && incoming.ChampionId > 0 && ChampionId != incoming.ChampionId ||
+            PlatformId.Length > 0 && incoming.PlatformId.Length > 0 && PlatformId != incoming.PlatformId)
+        {
+            return this;
+        }
+
+        var updated = this with
+        {
+            StartedAt = StartedAt == DateTimeOffset.MinValue ? incoming.StartedAt : StartedAt,
+            DurationSeconds = DurationSeconds > 0 ? DurationSeconds : Math.Max(0, incoming.DurationSeconds),
+            Win = Win ?? incoming.Win,
+            ChampionId = ChampionId > 0 ? ChampionId : incoming.ChampionId,
+            ChampionName = ChampionId <= 0 && incoming.ChampionId > 0 ? incoming.ChampionName : ChampionName,
+            Kills = HasKills || Kills > 0 ? Kills : Math.Max(0, incoming.Kills),
+            HasKills = HasKills || incoming.HasKills || incoming.Kills > 0,
+            Deaths = HasDeaths || Deaths > 0 ? Deaths : Math.Max(0, incoming.Deaths),
+            HasDeaths = HasDeaths || incoming.HasDeaths || incoming.Deaths > 0,
+            Assists = HasAssists || Assists > 0 ? Assists : Math.Max(0, incoming.Assists),
+            HasAssists = HasAssists || incoming.HasAssists || incoming.Assists > 0,
+            CreepScore = HasCreepScore || CreepScore > 0 ? CreepScore : Math.Max(0, incoming.CreepScore),
+            HasCreepScore = HasCreepScore || incoming.HasCreepScore,
+            PlatformId = PlatformId.Length == 0 ? incoming.PlatformId : PlatformId,
+            GameVersion = GameVersion.Length == 0 ? incoming.GameVersion : GameVersion,
+            ItemIds = PreferComplete(ItemIds, incoming.ItemIds),
+            SpellIds = PreferComplete(SpellIds, incoming.SpellIds),
+            PerkIds = PreferComplete(PerkIds, incoming.PerkIds),
+            MasteryIds = PreferComplete(MasteryIds, incoming.MasteryIds),
+            AugmentIds = PreferComplete(AugmentIds, incoming.AugmentIds),
+            LeaguePointsDelta = LeaguePointsDelta ?? incoming.LeaguePointsDelta
+        };
+        return updated == this ? this : updated;
+    }
+
+    private static IReadOnlyList<int> PreferComplete(IReadOnlyList<int> saved, IReadOnlyList<int> incoming)
+    {
+        // 装备可以重复，七个空槽不算七件装备。只有新列表包含原有项目时才整套替换。
+        if (incoming.Count(id => id > 0) <= saved.Count(id => id > 0))
+        {
+            return saved;
+        }
+        var remaining = incoming.ToList();
+        foreach (var id in saved)
+        {
+            if (id > 0 && !remaining.Remove(id))
+            {
+                return saved;
+            }
+        }
+        return incoming;
+    }
+
     public string PointsText => LeaguePointsDelta is int points ? $"{points:+0;-0;0} LP" : "";
     public string Result => Win switch { true => "胜", false => "负", _ => "未知" };
     public string Kda => $"{Kills} / {Deaths} / {Assists}";
@@ -51,6 +112,18 @@ public sealed record MatchPlayer(string Team, int TeamId, string Name, bool IsSe
 public sealed record MatchDetails(long GameId, IReadOnlyList<MatchPlayer> Players)
 {
     public string? RefreshNotice { get; init; }
+
+    public MatchRecord? PersonalRecord(string owner)
+    {
+        // 详情也可能来自其他玩家的战绩。仅在本人身份唯一且无冲突时回填。
+        var self = Players.Where(p => p.IsSelf).ToArray();
+        if (self.Length != 1 || self[0].Record.GameId != GameId ||
+            !string.IsNullOrWhiteSpace(self[0].Puuid) && self[0].Puuid != owner)
+        {
+            return null;
+        }
+        return self[0].Record;
+    }
 }
 
 public sealed record PlayerRanks(string Solo, string Flex, int? SoloPoints, int? FlexPoints)

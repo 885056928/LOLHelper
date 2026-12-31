@@ -14,6 +14,11 @@ internal sealed class MatchReviewViewModel : ObservableObject
     public MatchReviewViewModel(MatchDetailsViewModel details)
     {
         _details = details;
+        if (details.SettingsOwner?.Preferences is { } settings)
+        {
+            Endpoint = settings.Endpoint;
+            Model = settings.Model;
+        }
         Players = details.Players.OrderByDescending(p => p.IsSelf).Select(p => new ReviewPlayer(p,
             $"{p.Team} · {TimelineAnalysis.Champion(p)}{(p.IsSelf ? "（本人）" : "")}")).ToArray();
         _selected = Players.First();
