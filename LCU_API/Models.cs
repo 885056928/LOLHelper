@@ -26,10 +26,32 @@ public sealed record RosterMember(string Team, int Slot, long SummonerId, string
 public sealed record MatchPlayer(string Team, int TeamId, string Name, bool IsSelf, MatchRecord Record,
     int? DamageToChampions, int? GoldEarned)
 {
+    // 老版本详情不包含这些字段，缺失时不把未知统计当成 0。
+    public string? Puuid { get; init; }
+    public int? ParticipantId { get; init; }
+    public int? DamageTaken { get; init; }
+    public int? TotalHeal { get; init; }
+    public int? AllyShielding { get; init; }
+    public int? VisionScore { get; init; }
+    public int? TurretDamage { get; init; }
+    public int? CrowdControlSeconds { get; init; }
     public string DisplayName => Name + (IsSelf ? "（本人）" : "");
 }
 
-public sealed record MatchDetails(long GameId, IReadOnlyList<MatchPlayer> Players);
+public sealed record MatchDetails(long GameId, IReadOnlyList<MatchPlayer> Players)
+{
+    public string? RefreshNotice { get; init; }
+}
+
+public sealed record PlayerRanks(string Solo, string Flex, int? SoloPoints, int? FlexPoints)
+{
+    public string Summary => $"单双排  {WithPoints(Solo, SoloPoints)}    /    灵活排位  {WithPoints(Flex, FlexPoints)}";
+
+    private static string WithPoints(string label, int? points)
+    {
+        return points.HasValue ? $"{label} · {points} LP" : label;
+    }
+}
 
 public sealed class LcuConnection(int processId, int port, string token)
 {

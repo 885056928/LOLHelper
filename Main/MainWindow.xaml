@@ -212,7 +212,78 @@
     </Grid>
       <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Panel}" Padding="10" Margin="12,0,12,10" Visibility="{Binding SelectedPage, Converter={StaticResource PageVisibility}, ConverterParameter=1}">
         <Grid>
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="238" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+          <DockPanel Margin="0,0,0,8" Height="32">
+            <DockPanel.Resources>
+              <!-- 使用原生下拉框的选择与键盘行为，限定深色模板只影响战绩筛选。 -->
+              <Style TargetType="ComboBox">
+                <Setter Property="ItemContainerStyle">
+                  <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                      <Setter Property="Padding" Value="9,6" />
+                      <Setter Property="Template">
+                        <Setter.Value>
+                          <ControlTemplate TargetType="ComboBoxItem">
+                            <Border x:Name="Option" Padding="{TemplateBinding Padding}" Background="Transparent">
+                              <ContentPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Option" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
+                              <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Option" Property="Background" Value="{StaticResource HoverBrush}" /></Trigger>
+                            </ControlTemplate.Triggers>
+                          </ControlTemplate>
+                        </Setter.Value>
+                      </Setter>
+                    </Style>
+                  </Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                      <Grid>
+                        <Border x:Name="Field" Background="{StaticResource BackgroundBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5">
+                          <DockPanel Margin="10,0">
+                            <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock Text="{TemplateBinding Text}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                          </DockPanel>
+                        </Border>
+                        <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                          <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent" /></ControlTemplate></ToggleButton.Template>
+                        </ToggleButton>
+                        <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
+                          <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="5" Padding="3">
+                            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto"><ItemsPresenter /></ScrollViewer>
+                          </Border>
+                        </Popup>
+                      </Grid>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Field" Property="Background" Value="{StaticResource HoverBrush}" /></Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource PrimaryBrush}" /></Trigger>
+                        <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource PrimaryBrush}" /></Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </DockPanel.Resources>
+            <Button DockPanel.Dock="Right" Content="重置" Padding="12,3" Margin="8,0,0,0" Command="{Binding ResetHistoryFiltersCommand}" IsEnabled="{Binding HasHistoryFilters}" />
+            <ComboBox x:Name="HistoryPeriodBox" DockPanel.Dock="Right" Width="108" Padding="8,4" Margin="8,0,0,0"
+                      ItemsSource="{Binding HistoryPeriods}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding HistoryDays, Mode=TwoWay}"
+                      AutomationProperties.Name="战绩时间范围" ToolTip="按北京时间统计，包含今天" />
+            <ComboBox x:Name="HistoryResultBox" DockPanel.Dock="Right" Width="106" Padding="8,4" Margin="8,0,0,0"
+                      ItemsSource="{Binding HistoryResults}" SelectedItem="{Binding HistoryResult, Mode=TwoWay}" AutomationProperties.Name="战绩胜负" />
+            <ComboBox x:Name="HistoryModeBox" DockPanel.Dock="Right" Width="144" Padding="8,4" Margin="12,0,0,0"
+                      ItemsSource="{Binding HistoryModes}" SelectedItem="{Binding HistoryMode, Mode=TwoWay}" AutomationProperties.Name="战绩模式" />
+            <TextBlock Text="筛选" Margin="4,0,10,0" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" />
+            <Grid>
+              <TextBox x:Name="HistorySearchBox" Text="{Binding HistorySearch, UpdateSourceTrigger=PropertyChanged}" Padding="9,0"
+                       VerticalContentAlignment="Center" AutomationProperties.Name="搜索英雄、装备或强化" ToolTip="输入名称或 ID，空格分隔的条件需同时满足" />
+              <TextBlock Text="英雄 / 装备 / 强化名称或 ID" Margin="10,0" Style="{StaticResource Caption}" IsHitTestVisible="False"
+                         Visibility="{Binding HistorySearch.Length, Converter={StaticResource EmptyVisibility}}" />
+            </Grid>
+          </DockPanel>
+          <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="238" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
               <!-- 十个槽位均分剩余高度；仅在单行空间不足时适配行内容，列表边框铺满左侧区域。 -->
@@ -245,7 +316,9 @@
               </ListBox>
               </Grid>
               <TextBlock Text="{Binding PersonalState}" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12" Visibility="{Binding PersonalMatches.Count, Converter={StaticResource EmptyVisibility}}" />
-              <StackPanel Grid.Row="1" Margin="0,10,0,0">
+              <TextBlock Text="暂无匹配战绩" Style="{StaticResource Caption}" HorizontalAlignment="Center"
+                         Visibility="{Binding NoHistoryResults, Converter={StaticResource BoolVisibility}}" />
+              <StackPanel Grid.Row="1" Margin="0,6,0,0">
                 <TextBlock Text="{Binding PersonalPageSummary}" Style="{StaticResource Caption}" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Margin="0,0,0,8" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button Content="上一页" Command="{Binding PreviousPersonalPageCommand}" IsEnabled="{Binding CanPreviousPersonalPage}" Padding="12,6" /><Button Content="下一页" Command="{Binding NextPersonalPageCommand}" IsEnabled="{Binding CanNextPersonalPage}" Padding="12,6" Margin="8,0,0,0" /></StackPanel>
               </StackPanel>

@@ -64,7 +64,7 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
             Teams = Players.GroupBy(x => x.TeamId).OrderByDescending(x => x.Any(p => p.IsSelf)).ThenBy(x => x.Key)
                 .Select(x => new MatchTeamViewModel(x.ToArray())).ToArray();
             OnPropertyChanged(nameof(KillSummary));
-            State = Players.Count == 0 ? "该场对局未提供玩家详情。" : $"已读取 {Players.Count} 名玩家 · 悬停图标查看说明";
+            State = details.RefreshNotice ?? (Players.Count == 0 ? "该场对局未提供玩家详情。" : $"已读取 {Players.Count} 名玩家 · 悬停图标查看说明");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {

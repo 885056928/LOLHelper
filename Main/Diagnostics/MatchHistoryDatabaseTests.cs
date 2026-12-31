@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text.Json;
 using LCU_API;
 using Main.ViewModels;
+using Microsoft.Data.Sqlite;
 
 namespace Main.Diagnostics;
 
@@ -44,6 +45,26 @@ internal static class MatchHistoryDatabaseTests
                 saved.Players[0].Record.ItemIds[0] == 1001 && saved.Players[0].Record.PerkIds[0] == 8005, "详情跨实例完整恢复");
             Check(await db.GetDetailsAsync(other, 214, null, default) is null &&
                 (await db.ReadHistoryAsync(other, other, default)).Count == 0, "切号隔离详情与列表");
+
+            var first = saved!.Players[0];
+            Check(first.Puuid == "self" && first.ParticipantId == 1 && saved.Players[1].Puuid is null &&
+                first.DamageTaken == 18000 && first.TotalHeal == 0 && first.AllyShielding == 210 &&
+                first.VisionScore == 17 && first.TurretDamage == 3284 && first.CrowdControlSeconds == 9 &&
+                first.GoldEarned is null, "参与者身份及扩展统计跨实例恢复，区分零值和未提供");
+
+            var partial = new MatchDetails(214, saved.Players.Take(2).ToArray());
+            var retained = await db.GetDetailsAsync(account, 214, _ => Task.FromResult(partial), default, refresh: true);
+            Check(retained?.Players.Count == 10 && retained.RefreshNotice is not null &&
+                (await new MatchHistoryDatabase(path).GetDetailsAsync(account, 214, null, default))?.Players.Count == 10,
+                "十人刷新为两人时界面和磁盘均保留原详情");
+            var degraded = new MatchDetails(214, saved.Players.Select(p => p with { VisionScore = null }).ToArray());
+            var protectedStats = await db.GetDetailsAsync(account, 214, _ => Task.FromResult(degraded), default, refresh: true);
+            Check(protectedStats?.Players[0].VisionScore == 17, "人数不变但已有字段丢失时保留旧统计");
+            var small = new MatchDetails(211, partial.Players.Select(p => p with { Record = p.Record with { GameId = 211 } }).ToArray());
+            await db.GetDetailsAsync(account, 211, _ => Task.FromResult(small), default);
+            Check((await db.GetDetailsAsync(account, 211, null, default))?.Players.Count == 2, "非十人模式可以首次保存");
+
+            await VerifyLegacyDetailsAsync(path, account, small);
 
             var empty = new MatchDetails(214, []);
             await db.GetDetailsAsync(account, 214, _ => Task.FromResult(empty), default, refresh: true);
@@ -96,7 +117,9 @@ internal static class MatchHistoryDatabaseTests
                 "只恢复最近的本人账号");
             var switching = typeof(MainViewModel).GetMethod("SetConnectedProfileAsync",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            model.HistorySearch = "103";
             await (Task)switching.Invoke(model, [other])!;
+            Check(!model.HasHistoryFilters, "切换账号时清空上一账号筛选");
             Check(model.PersonalCount == 0 && model.PersonalDetails is null && model.ProfileName == other.Name,
                 "切号立即清空旧战绩");
             var unavailable = new MatchHistoryDatabase(Path.Combine(path, "blocked.db"));
@@ -107,6 +130,38 @@ internal static class MatchHistoryDatabaseTests
         {
             File.Delete(path);
         }
+    }
+
+    private static async Task VerifyLegacyDetailsAsync(string path, PlayerProfile account, MatchDetails small)
+    {
+        // 模拟升级前已经落盘的 JSON，缺少新增属性与属性值为 null 是两种不同的输入。
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE MatchParticipants SET Data=$data WHERE Owner=$owner AND GameId=$game AND Slot=$slot";
+            command.Parameters.AddWithValue("$owner", account.Puuid);
+            command.Parameters.AddWithValue("$game", small.GameId);
+            var data = command.Parameters.Add("$data", SqliteType.Text);
+            var slot = command.Parameters.Add("$slot", SqliteType.Integer);
+            for (var i = 0; i < small.Players.Count; i++)
+            {
+                var p = small.Players[i];
+                slot.Value = i;
+                data.Value = JsonSerializer.Serialize(new { p.Team, p.TeamId, p.Name, p.IsSelf, p.Record, p.DamageToChampions, p.GoldEarned });
+                Check(command.ExecuteNonQuery() == 1, "生成旧版详情记录");
+            }
+        }
+
+        var database = new MatchHistoryDatabase(path);
+        var old = await database.GetDetailsAsync(account, small.GameId, null, default);
+        Check(old?.Players.Count == 2 && old.Players[0].Puuid is null && old.Players[0].DamageTaken is null, "旧版详情缺失身份和统计仍能离线读取");
+        var incomplete = small with { Players = [small.Players[0]] };
+        var retained = await database.GetDetailsAsync(account, small.GameId, _ => Task.FromResult(incomplete), default, refresh: true);
+        Check(retained?.Players.Count == 2 && retained.RefreshNotice is not null, "旧版缓存同样保护人数");
+        await database.GetDetailsAsync(account, small.GameId, _ => Task.FromResult(small), default, refresh: true);
+        var upgraded = await database.GetDetailsAsync(account, small.GameId, null, default);
+        Check(upgraded?.Players[0].Puuid == account.Puuid && upgraded.Players[0].DamageTaken == 18000, "完整刷新后补入旧版缺失字段");
     }
 
     private static void Check(bool passed, string scenario)
@@ -131,7 +186,12 @@ internal static class MatchHistoryDatabaseTests
                 participants = Enumerable.Range(1, count).Select(i => new
                 {
                     participantId = i, teamId = i <= 5 ? 100 : 200, championId = 103,
-                    stats = new { win = true, kills = id, item0 = 1001, perk0 = 8005 }
+                    stats = new
+                    {
+                        win = true, kills = id, item0 = 1001, perk0 = 8005,
+                        totalDamageTaken = "18000", totalHeal = 0, totalDamageShieldedOnTeammates = 210,
+                        visionScore = 17, damageDealtToTurrets = 3284, timeCCingOthers = 9
+                    }
                 })
             };
             object body;

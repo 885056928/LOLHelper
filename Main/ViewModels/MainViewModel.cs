@@ -17,6 +17,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _historyDatabase = historyDatabase;
         NavigateCommand = new RelayCommand(Navigate);
+        ResetHistoryFiltersCommand = new RelayCommand(ResetHistoryFilters);
         OpenRecentMatchCommand = new RelayCommand(OpenRecentMatch);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
@@ -60,6 +61,7 @@ public sealed partial class MainViewModel : ObservableObject
     private ImageSource? _profileIcon;
     private string _profileIconStatus = "连接客户端后读取头像";
     private string _rank = "等待读取段位";
+    private PlayerRanks? _personalRanks;
     private string _personalState = "连接客户端后读取个人战绩，每页10条。";
     private string _lastUpdated = "尚未读取";
     private bool _autoAcceptEnabled = true;
@@ -84,7 +86,8 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string DetailsHint => _profile is null && _historyOwner is null
+    public string DetailsHint => NoHistoryResults ? "没有符合条件的战绩，请更改筛选条件或重置。" :
+        _profile is null && _historyOwner is null
         ? "连接客户端后可查看该局全员详情。"
         : "选择左侧一场战绩，查看该局全员对局。";
     public string GameVersionText { get => _gameVersionText; private set => Set(ref _gameVersionText, value); }
@@ -187,10 +190,11 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<MatchRecord> PersonalMatches { get; } = [];
     public ObservableCollection<MatchRecord> PersonalPageMatches { get; } = [];
     public int PersonalPageNumber => _personalPage + 1;
-    public int PersonalPageCount => Math.Max(1, (PersonalMatches.Count + PersonalPageSize - 1) / PersonalPageSize);
+    public int PersonalPageCount => Math.Max(1, (_filteredMatches.Count + PersonalPageSize - 1) / PersonalPageSize);
     public bool CanPreviousPersonalPage => _personalPage > 0;
     public bool CanNextPersonalPage => _personalPage + 1 < PersonalPageCount;
     public string PersonalPageSummary => PersonalMatches.Count == 0 ? "暂无战绩 · 每页10条" :
+        HasHistoryFilters ? $"符合 {_filteredMatches.Count} / {PersonalMatches.Count} 局 · 第 {PersonalPageNumber}/{PersonalPageCount} 页" :
         $"共 {PersonalMatches.Count} 局 · 第 {PersonalPageNumber}/{PersonalPageCount} 页 · 每页10条";
     public ObservableCollection<PlayerRowViewModel> Allies { get; } = [];
     public ObservableCollection<PlayerRowViewModel> Enemies { get; } = [];
@@ -230,8 +234,18 @@ public sealed partial class MainViewModel : ObservableObject
         if (parameter is not MatchRecord match) return;
         // 胜负带跨越两页。先定位当前数据中的场次，再切页，避免自动加载错误的首局。
         var index = PersonalMatches.IndexOf(match);
-        if (index < 0) return;
-        if (_personalPage != index / PersonalPageSize)
+        if (index < 0)
+        {
+            return;
+        }
+        // 从概览跳转时目标可能被筛选隐藏，直接在完整列表中定位目标页。
+        var wasFiltered = HasHistoryFilters;
+        if (wasFiltered)
+        {
+            ClearHistoryFilters();
+            RebuildHistoryResults();
+        }
+        if (wasFiltered || _personalPage != index / PersonalPageSize)
         {
             _personalPage = index / PersonalPageSize;
             UpdatePersonalPage();
@@ -451,6 +465,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     internal bool ApplyProfile(PlayerProfile profile)
     {
+        if (_profile?.Puuid != profile.Puuid)
+        {
+            _personalRanks = null;
+        }
         _acceptance.BindAccount(profile.Puuid);
         _autoMatchmaking.BindAccount(profile.Puuid);
         _autoHonor.BindAccount(profile.Puuid);
@@ -560,10 +578,13 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 try
                 {
-                    Rank = await api.GetRankSummaryAsync(token);
+                    _personalRanks = await api.GetPlayerRanksAsync(null, token);
+                    token.ThrowIfCancellationRequested();
+                    Rank = _personalRanks.Summary;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
                 {
+                    _personalRanks = null;
                     Rank = FriendlyError(ex);
                 }
                 try
@@ -580,22 +601,51 @@ public sealed partial class MainViewModel : ObservableObject
                     PersonalState = FriendlyError(ex) + (PersonalCount > 0 ? $" 已保留 {PersonalCount} 局，点击刷新重试。" : " 点击刷新重试。");
                 }
             }
+            // 先完成原有战绩读取，额外的段位请求串行排在后面，单个玩家不可查不影响其余卡片。
+            var rankRequests = new List<(PlayerRowViewModel Row, string Puuid)>();
             foreach (var row in rows)
             {
                 token.ThrowIfCancellationRequested();
                 row.Champion = api.ChampionName(row.Member.ChampionId);
-                if (row.Member.IsAnonymous) continue;
+                if (row.Member.IsAnonymous)
+                {
+                    continue;
+                }
+                row.SetRanks(null, "段位暂不可用");
                 try
                 {
                     var player = row.Member.Puuid == _profile!.Puuid ? _profile : await api.ResolvePlayerAsync(row.Member, token);
                     token.ThrowIfCancellationRequested();
                     row.Name = string.IsNullOrWhiteSpace(player.Name) ? "玩家" : player.Name;
                     row.Level = player.Level;
+                    if (player.Puuid == _profile.Puuid)
+                    {
+                        row.SetRanks(_personalRanks);
+                    }
+                    else
+                    {
+                        rankRequests.Add((row, player.Puuid));
+                        row.SetRanks(null, "正在读取段位…");
+                    }
                     await LoadPlayerHistoryAsync(api, row, player, token);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
                 {
                     row.HistoryState = FriendlyError(ex) + (row.Matches.Count > 0 ? " 正在显示本地战绩。" : " 点击刷新重试。");
+                }
+            }
+            foreach (var (row, puuid) in rankRequests)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    var ranks = await api.GetPlayerRanksAsync(puuid, token);
+                    token.ThrowIfCancellationRequested();
+                    row.SetRanks(ranks);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+                {
+                    row.SetRanks(null, "段位暂不可用 · " + FriendlyError(ex));
                 }
             }
             LastUpdated = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("HH:mm:ss");
@@ -686,12 +736,21 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(PersonalWinRate));
         OnPropertyChanged(nameof(RecentPersonalMatches));
         var targetId = selectedGameId ?? SelectedPersonalMatch?.GameId;
-        var selected = PersonalMatches.FirstOrDefault(x => x.GameId == targetId);
+        HistoryModes = [AllModes, .. PersonalMatches.Select(x => x.Mode).Distinct().Order()];
+        OnPropertyChanged(nameof(HistoryModes));
+        OnPropertyChanged(nameof(HistoryMode));
+        RebuildHistoryResults();
+        var selected = _filteredMatches.FirstOrDefault(x => x.GameId == targetId);
         // 新记录会改变场次所在页；按 GameId 恢复页码，详情必须对应当前页可见的场次。
-        if (targetId is not null) _personalPage = selected is null ? 0 : PersonalMatches.IndexOf(selected) / PersonalPageSize;
+        if (targetId is not null)
+        {
+            _personalPage = selected is null ? 0 : _filteredMatches.IndexOf(selected) / PersonalPageSize;
+        }
         UpdatePersonalPage();
-        if (PersonalMatches.Count == 0 || SelectedPage == 1 || targetId is not null)
+        if (_filteredMatches.Count == 0 || SelectedPage == 1 || targetId is not null)
+        {
             SelectedPersonalMatch = selected ?? PersonalPageMatches.FirstOrDefault();
+        }
     }
 
     private void MovePersonalPage(int offset)
@@ -710,7 +769,10 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             PersonalPageMatches.Clear();
-            foreach (var match in PersonalMatches.Skip(_personalPage * PersonalPageSize).Take(PersonalPageSize)) PersonalPageMatches.Add(match);
+            foreach (var match in _filteredMatches.Skip(_personalPage * PersonalPageSize).Take(PersonalPageSize))
+            {
+                PersonalPageMatches.Add(match);
+            }
         }
         finally { _updatingPersonalPage = false; }
         OnPropertyChanged(nameof(PersonalPageNumber));
@@ -867,6 +929,8 @@ public sealed partial class MainViewModel : ObservableObject
                 }
             }
             row.Level = 128 + player;
+            row.SetRanks(new PlayerRanks(player % 2 == 0 ? "翡翠 II" : "钻石 IV",
+                player % 3 == 0 ? "黄金 I" : "未定级", player % 2 == 0 ? 62 : 18, player % 3 == 0 ? 38 : null));
             row.SetHistory(history);
             (player < 5 ? Allies : Enemies).Add(row);
             if (player == 0) foreach (var match in history) PersonalMatches.Add(match);

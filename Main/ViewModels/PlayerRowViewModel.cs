@@ -15,6 +15,8 @@ public sealed class PlayerRowViewModel : ObservableObject
     private string _champion = "尚未选择";
     private bool _isSelected;
     private string _historyState;
+    private PlayerRanks? _ranks;
+    private string _rankStatus = "等待读取段位";
     public RosterMember Member { get; private set; }
     public string Key => Member.Team + ":" + Member.Slot;
     public string Name { get => _name; set { if (Set(ref _name, value)) OnPropertyChanged(nameof(Initial)); } }
@@ -28,6 +30,8 @@ public sealed class PlayerRowViewModel : ObservableObject
     public int? Level { get => _level; set { if (Set(ref _level, value)) OnPropertyChanged(nameof(LevelText)); } }
     public string LevelText => Level is > 0 ? $"等级 {Level}" : Member.IsAnonymous ? "身份未公开" : "等待读取资料";
     // 翻页只改变展示范围；统计始终使用全部已读取战绩，未知胜负不作为败局。
+    public string RankText => Member.IsAnonymous ? "段位未公开" : _rankStatus;
+    public string RankHint => _ranks?.Summary ?? RankText;
     public string WinRateText => Matches.Count(x => x.Win is not null) is var known && known > 0
         ? (Matches.Count(x => x.Win == true) * 100.0 / known).ToString("0", CultureInfo.InvariantCulture) + "%" : "—";
     public string KdaText => Matches.Count == 0 ? "—" : FormatKda(Matches);
@@ -72,6 +76,15 @@ public sealed class PlayerRowViewModel : ObservableObject
         OnPropertyChanged(nameof(Member));
         Champion = championName;
     }
+    public void SetRanks(PlayerRanks? ranks, string unavailable = "段位暂不可用")
+    {
+        _ranks = ranks;
+        // 卡片保留两种排位的分段，完整胜点放在悬停说明中。
+        _rankStatus = ranks is null ? unavailable : $"单双 {ranks.Solo}    灵活 {ranks.Flex}";
+        OnPropertyChanged(nameof(RankText));
+        OnPropertyChanged(nameof(RankHint));
+    }
+
     public void SetHistory(IReadOnlyList<MatchRecord> matches)
     {
         Matches.Clear();

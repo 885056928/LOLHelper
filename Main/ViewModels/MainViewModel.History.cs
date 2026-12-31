@@ -39,6 +39,7 @@ public sealed partial class MainViewModel
         {
             SelectedPersonalMatch = null;
             await StopPersonalDetailsAsync();
+            ClearHistoryFilters();
             PersonalMatches.Clear();
             NotifyPersonalSummary();
             PersonalState = "正在读取个人战绩…";

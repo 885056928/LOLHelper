@@ -60,10 +60,26 @@ public static class LcuJson
             var stats = Get(participant, "stats");
             return new MatchPlayer(team, teamId, string.IsNullOrWhiteSpace(name) ? "身份未提供" : name, IsSelf(player),
                 ParseMatchRecord(root, participant),
-                Get(stats, "totalDamageDealtToChampions").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? null : (int)Number(stats, "totalDamageDealtToChampions"),
-                Get(stats, "goldEarned").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined ? null : (int)Number(stats, "goldEarned"));
+                OptionalStat(stats, "totalDamageDealtToChampions"), OptionalStat(stats, "goldEarned"))
+            {
+                ParticipantId = OptionalStat(participant, "participantId"),
+                Puuid = string.IsNullOrWhiteSpace(Text(player, "puuid")) ? null : Text(player, "puuid"),
+                DamageTaken = OptionalStat(stats, "totalDamageTaken"),
+                TotalHeal = OptionalStat(stats, "totalHeal"),
+                AllyShielding = OptionalStat(stats, "totalDamageShieldedOnTeammates"),
+                VisionScore = OptionalStat(stats, "visionScore"),
+                TurretDamage = OptionalStat(stats, "damageDealtToTurrets"),
+                CrowdControlSeconds = OptionalStat(stats, "timeCCingOthers")
+            };
         }).OrderBy(x => x.TeamId).ToArray();
         return new MatchDetails(Number(root, "gameId"), players);
+    }
+
+    // 部分客户端以数字字符串返回统计。非法值和缺失字段均不参与统计。
+    internal static int? OptionalStat(JsonElement stats, string key)
+    {
+        var value = OptionalNonNegativeNumber(stats, key);
+        return value is <= int.MaxValue ? (int)value : null;
     }
 
     private static MatchRecord ParseMatchRecord(JsonElement game, JsonElement participant)

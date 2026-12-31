@@ -173,16 +173,40 @@ public sealed partial class LcuClient : IDisposable
 
     public async Task<string> GetRankSummaryAsync(CancellationToken token)
     {
-        var root = (await ReadAsync("/lol-ranked/v1/current-ranked-stats", "读取排位数据", token))!.Value;
+        return (await GetPlayerRanksAsync(null, token)).Summary;
+    }
+
+    /// <summary>本人传 null 读取当前账号，其他玩家须先确认客户端公开的身份。</summary>
+    public async Task<PlayerRanks> GetPlayerRanksAsync(string? puuid, CancellationToken token)
+    {
+        if (puuid is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(puuid);
+        }
+        var path = puuid is null ? "/lol-ranked/v1/current-ranked-stats" :
+            "/lol-ranked/v1/ranked-stats/" + Uri.EscapeDataString(puuid);
+        var root = (await ReadAsync(path, "读取排位数据", token))!.Value;
         var queues = LcuJson.Get(root, "queueMap");
-        string Rank(string queue)
+        (string Label, int? Points) Rank(string queue)
         {
             var data = LcuJson.Get(queues, queue);
-            var tier = LcuJson.Text(data, "tier");
-            var chinese = tier switch { "IRON" => "黑铁", "BRONZE" => "青铜", "SILVER" => "白银", "GOLD" => "黄金", "PLATINUM" => "铂金", "EMERALD" => "翡翠", "DIAMOND" => "钻石", "MASTER" => "大师", "GRANDMASTER" => "宗师", "CHALLENGER" => "王者", _ => "未定级" };
-            return chinese == "未定级" ? chinese : $"{chinese} {LcuJson.Text(data, "division")} · {LcuJson.Number(data, "leaguePoints")} LP";
+            var tier = LcuJson.Text(data, "tier").ToUpperInvariant();
+            if (data.ValueKind != JsonValueKind.Object)
+            {
+                return ("未提供", null);
+            }
+            var chinese = tier switch { "IRON" => "黑铁", "BRONZE" => "青铜", "SILVER" => "白银", "GOLD" => "黄金", "PLATINUM" => "铂金", "EMERALD" => "翡翠", "DIAMOND" => "钻石", "MASTER" => "大师", "GRANDMASTER" => "宗师", "CHALLENGER" => "王者", "" or "NONE" or "UNRANKED" => "未定级", _ => "未提供" };
+            if (chinese is "未定级" or "未提供")
+            {
+                return (chinese, null);
+            }
+            var division = LcuJson.Text(data, "division");
+            var label = string.IsNullOrWhiteSpace(division) || division == "NA" ? chinese : $"{chinese} {division}";
+            return (label, LcuJson.OptionalStat(data, "leaguePoints"));
         }
-        return $"单双排  {Rank("RANKED_SOLO_5x5")}    /    灵活排位  {Rank("RANKED_FLEX_SR")}";
+        var solo = Rank("RANKED_SOLO_5x5");
+        var flex = Rank("RANKED_FLEX_SR");
+        return new PlayerRanks(solo.Label, flex.Label, solo.Points, flex.Points);
     }
 
     public async Task<IReadOnlyList<RosterMember>> GetRosterAsync(string phase, PlayerProfile self, CancellationToken token)

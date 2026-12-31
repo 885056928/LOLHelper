@@ -133,31 +133,49 @@ public sealed class MatchHistoryDatabase(string? file = null)
         if (!refresh || fetch is null)
         {
             var saved = await ReadDetailsAsync(owner, gameId, token);
-            if (saved is not null || fetch is null) return saved;
+            if (saved is not null || fetch is null)
+            {
+                return saved;
+            }
         }
         token.ThrowIfCancellationRequested();
         var details = await fetch(token);
-        if (details.GameId != gameId) throw new JsonException("对局编号不一致。");
-        if (details.Players.Count == 0) return details;
-        await SaveDetailsAsync(owner, details, token);
-        return details;
+        if (details.GameId != gameId)
+        {
+            throw new JsonException("对局编号不一致。");
+        }
+        token.ThrowIfCancellationRequested();
+        return await SaveDetailsAsync(owner, details, token);
     }
 
-    private Task<MatchDetails?> ReadDetailsAsync(PlayerProfile owner, long gameId, CancellationToken token) =>
-        AccessAsync<MatchDetails?>(connection =>
+    private Task<MatchDetails?> ReadDetailsAsync(PlayerProfile owner, long gameId, CancellationToken token)
+    {
+        return AccessAsync<MatchDetails?>(connection =>
         {
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT Data FROM MatchParticipants WHERE Owner=$owner AND GameId=$id ORDER BY Slot";
             command.Parameters.AddWithValue("$owner", owner.Puuid);
             command.Parameters.AddWithValue("$id", gameId);
-            using var reader = command.ExecuteReader();
-            var players = new List<MatchPlayer>();
-            while (reader.Read()) players.Add(Decode<MatchPlayer>(reader.GetString(0)));
+            var players = ReadParticipants(command, token);
             return players.Count == 0 ? null : new MatchDetails(gameId, players);
         }, null, token);
+    }
 
-    private Task SaveDetailsAsync(PlayerProfile owner, MatchDetails details, CancellationToken token) =>
-        AccessAsync(connection =>
+    private static List<MatchPlayer> ReadParticipants(SqliteCommand command, CancellationToken token)
+    {
+        command.CommandText = "SELECT Data FROM MatchParticipants WHERE Owner=$owner AND GameId=$id ORDER BY Slot";
+        using var reader = command.ExecuteReader();
+        var players = new List<MatchPlayer>();
+        while (reader.Read())
+        {
+            token.ThrowIfCancellationRequested();
+            players.Add(Decode<MatchPlayer>(reader.GetString(0)));
+        }
+        return players;
+    }
+
+    private Task<MatchDetails> SaveDetailsAsync(PlayerProfile owner, MatchDetails details, CancellationToken token)
+    {
+        return AccessAsync(connection =>
         {
             // 整局一次提交，快速切换选择时不能留下半份全员详情。
             using var transaction = connection.BeginTransaction();
@@ -165,6 +183,20 @@ public sealed class MatchHistoryDatabase(string? file = null)
             command.Transaction = transaction;
             command.Parameters.AddWithValue("$owner", owner.Puuid);
             command.Parameters.AddWithValue("$id", details.GameId);
+            // 事务内比较同一场的最新快照，防止两个窗口先后刷新时，较晚返回的残缺名单覆盖完整名单。
+            // 不固定人数，兼容非 5v5 和旧库中没有 PUUID 的记录。
+            var previous = ReadParticipants(command, token);
+            if (IsIncomplete(previous, details.Players))
+            {
+                return new MatchDetails(details.GameId, previous)
+                {
+                    RefreshNotice = "本次详情不完整，已保留本地记录。"
+                };
+            }
+            if (details.Players.Count == 0)
+            {
+                return details;
+            }
             command.CommandText = "DELETE FROM MatchParticipants WHERE Owner=$owner AND GameId=$id";
             command.ExecuteNonQuery();
             command.CommandText = "INSERT INTO MatchParticipants VALUES ($owner,$id,$slot,$data)";
@@ -179,8 +211,57 @@ public sealed class MatchHistoryDatabase(string? file = null)
             }
             token.ThrowIfCancellationRequested();
             transaction.Commit();
+            return details;
+        }, details, token);
+    }
+
+    private static bool IsIncomplete(List<MatchPlayer> previous, IReadOnlyList<MatchPlayer> incoming)
+    {
+        if (incoming.Count < previous.Count || previous.Any(p => p.IsSelf) && !incoming.Any(p => p.IsSelf) ||
+            previous.Count(p => p.GoldEarned.HasValue) > incoming.Count(p => p.GoldEarned.HasValue) ||
+            previous.Count(p => p.DamageToChampions.HasValue) > incoming.Count(p => p.DamageToChampions.HasValue))
+        {
             return true;
-        }, false, token);
+        }
+        // 旧记录没有可靠的个人标识时仅比较整局数据，不能按显示名或列表顺序猜测身份。
+        foreach (var team in previous.Where(p => p.TeamId > 0).GroupBy(p => p.TeamId))
+        {
+            if (incoming.Count(p => p.TeamId == team.Key) < team.Count())
+            {
+                return true;
+            }
+        }
+        foreach (var old in previous)
+        {
+            if (string.IsNullOrWhiteSpace(old.Puuid) && !old.ParticipantId.HasValue)
+            {
+                continue;
+            }
+            var player = !string.IsNullOrWhiteSpace(old.Puuid)
+                ? incoming.FirstOrDefault(p => p.Puuid == old.Puuid)
+                : incoming.FirstOrDefault(p => p.ParticipantId == old.ParticipantId);
+            if (player is null || old.IsSelf && !player.IsSelf ||
+                old.TeamId > 0 && player.TeamId != old.TeamId ||
+                old.GoldEarned.HasValue && !player.GoldEarned.HasValue ||
+                old.DamageToChampions.HasValue && !player.DamageToChampions.HasValue ||
+                old.DamageTaken.HasValue && !player.DamageTaken.HasValue ||
+                old.TotalHeal.HasValue && !player.TotalHeal.HasValue ||
+                old.AllyShielding.HasValue && !player.AllyShielding.HasValue ||
+                old.VisionScore.HasValue && !player.VisionScore.HasValue ||
+                old.TurretDamage.HasValue && !player.TurretDamage.HasValue ||
+                old.CrowdControlSeconds.HasValue && !player.CrowdControlSeconds.HasValue ||
+                old.Record.Win.HasValue && !player.Record.Win.HasValue ||
+                old.Record.SpellIds.Count > 0 && player.Record.SpellIds.Count == 0 ||
+                old.Record.PerkIds.Count > 0 && player.Record.PerkIds.Count == 0 ||
+                old.Record.MasteryIds.Count > 0 && player.Record.MasteryIds.Count == 0 ||
+                old.Record.ItemIds.Count > 0 && player.Record.ItemIds.Count == 0 ||
+                old.Record.AugmentIds.Count > 0 && player.Record.AugmentIds.Count == 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static T Decode<T>(string value) =>
         JsonSerializer.Deserialize<T>(value, Json) ?? throw new JsonException("本地战绩为空。");
