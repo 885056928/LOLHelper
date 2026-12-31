@@ -51,19 +51,15 @@ public sealed class MatchStatsViewModel : ObservableObject
         foreach (var team in _details.Teams)
         {
             var members = team.Players;
-            var knownTeam = members.All(p => p.TeamId > 0);
-            var kills = knownTeam && members.All(p => p.HasKills) ? members.Sum(p => (long)p.Record.Kills) : 0;
-            var damage = knownTeam && members.All(p => p.DamageToChampions.HasValue)
-                ? members.Sum(p => (long)p.DamageToChampions!.Value) : 0;
-            var gold = knownTeam ? team.GoldEarned : null;
+            var totals = TeamTotals(team);
             var rows = new List<ContributionRow>();
             foreach (var player in members.OrderByDescending(MetricValue))
             {
                 var value = MetricValue(player);
                 var title = value?.ToString(Metric.StartsWith("分均") || Metric == "伤害/金币" ? "0.##" : "N0") ?? "—";
                 rows.Add(new ContributionRow(player,
-                    player.HasAssists ? Share((long)player.Record.Kills + player.Record.Assists, kills) : "—",
-                    Share(player.DamageToChampions, damage), Share(player.GoldEarned, gold),
+                    Participation(player, totals.Kills),
+                    Share(player.DamageToChampions, totals.Damage), Share(player.GoldEarned, totals.Gold),
                     title, maximum > 0 && value.HasValue ? value.Value / maximum.Value : 0,
                     _details.CreateNotebook(player)));
             }
@@ -75,7 +71,22 @@ public sealed class MatchStatsViewModel : ObservableObject
         OnPropertyChanged(nameof(Legend));
     }
 
-    private static string Share(long? value, long? total)
+    internal static (long Kills, long Damage, long? Gold) TeamTotals(MatchTeamViewModel team)
+    {
+        var members = team.Players;
+        var knownTeam = members.All(p => p.TeamId > 0);
+        var kills = knownTeam && members.All(p => p.HasKills) ? members.Sum(p => (long)p.Record.Kills) : 0;
+        var damage = knownTeam && members.All(p => p.DamageToChampions.HasValue)
+            ? members.Sum(p => (long)p.DamageToChampions!.Value) : 0;
+        return (kills, damage, knownTeam ? team.GoldEarned : null);
+    }
+
+    internal static string Participation(MatchPlayer player, long kills)
+    {
+        return player.HasAssists ? Share((long)player.Record.Kills + player.Record.Assists, kills) : "—";
+    }
+
+    internal static string Share(long? value, long? total)
     {
         if (total is not > 0 || value is null || value > total)
         {

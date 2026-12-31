@@ -38,10 +38,16 @@ public sealed partial class LcuClient
         var team = LcuJson.Get(session.Value, "myTeam");
         // 匿名选人也有 cellId；不能使用可隐藏的玩家身份判断本人，更不能把缺失会话当成未选英雄。
         var selfMember = localCell.ValueKind == JsonValueKind.Number && team.ValueKind == JsonValueKind.Array
-            ? team.EnumerateArray().FirstOrDefault(x => LcuJson.Number(x, "cellId") == localCell.GetInt32()) : default;
+            ? team.EnumerateArray().FirstOrDefault(x => LcuJson.OptionalStat(x, "cellId") == localCell.GetInt32()) : default;
         var championId = (int)LcuJson.Number(selfMember, "championId");
         var mayhem = queue == 2400 && LcuJson.Get(selfMember, "championId").ValueKind == JsonValueKind.Number && championId >= 0;
-        return new(roster, mayhem && championId == 0) { IsMayhemSelection = mayhem, ChampionId = championId };
+        return new(roster, mayhem && championId == 0)
+        {
+            IsMayhemSelection = mayhem,
+            ChampionId = championId,
+            QueueId = (int)queue,
+            Position = LcuJson.Text(selfMember, "assignedPosition")
+        };
     }
 
     /// <summary>每个游戏版本至多每日联网检查一次；网络失败保留旧榜并明确标记，绝不把旧数据记成更新成功。</summary>

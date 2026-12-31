@@ -56,8 +56,19 @@ public sealed partial class MainViewModel
     {
         var selectedGameId = SelectedPersonalMatch?.GameId;
         PersonalMatches.Clear();
+        // 同步请求可能早于结算完成，保留已经核实的本局和稍后到达的胜点。
+        if (ReportMatch is { } report && !history.Any(x => x.GameId == report.GameId))
+        {
+            history = history.Append(report).OrderByDescending(x => x.StartedAt).ToArray();
+        }
         foreach (var match in history)
-            PersonalMatches.Add(match with { ChampionName = GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName) });
+        {
+            PersonalMatches.Add(match with
+            {
+                ChampionName = GameIconCatalog.ChampionName(match.ChampionId, match.ChampionName),
+                LeaguePointsDelta = match.GameId == _reportGame.Id ? _reportPoints ?? match.LeaguePointsDelta : match.LeaguePointsDelta
+            });
+        }
         NotifyPersonalSummary(selectedGameId);
     }
 

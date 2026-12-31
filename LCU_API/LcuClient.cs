@@ -209,11 +209,46 @@ public sealed partial class LcuClient : IDisposable
         return new PlayerRanks(solo.Label, flex.Label, solo.Points, flex.Points);
     }
 
+    public (long Id, int Queue) CurrentGame { get; private set; }
+
+    /// <summary>只认本局结算通知。缺失、跳过更新和真实的零胜点需要区分。</summary>
+    public async Task<int?> GetLeaguePointsDeltaAsync(long gameId, int queueId, CancellationToken token)
+    {
+        if (gameId <= 0 || queueId is not (420 or 440))
+        {
+            return null;
+        }
+        var data = await ReadAsync("/lol-ranked/v1/current-lp-change-notification", "读取胜点变化", token, allowMissing: true);
+        if (data is not { } item || LcuJson.Number(item, "gameId") != gameId ||
+            LcuJson.Text(item, "queueType") != (queueId == 420 ? "RANKED_SOLO_5x5" : "RANKED_FLEX_SR") ||
+            LcuJson.Text(item, "changeReason") != "GAME_END" ||
+            LcuJson.Text(item, "notifyReason").StartsWith("LEAGUE_POINTS_UPDATE_SKIPPED", StringComparison.Ordinal))
+        {
+            return null;
+        }
+        var delta = LcuJson.Get(item, "leaguePointsDelta");
+        return delta.ValueKind == JsonValueKind.Number && delta.TryGetInt32(out var points) ? points : null;
+    }
+
     public async Task<IReadOnlyList<RosterMember>> GetRosterAsync(string phase, PlayerProfile self, CancellationToken token)
     {
-        if (phase is not ("ChampSelect" or "GameStart" or "InProgress" or "Reconnect")) return [];
+        CurrentGame = default;
+        if (phase is not ("ChampSelect" or "GameStart" or "InProgress" or "Reconnect"))
+        {
+            return [];
+        }
         var selecting = phase == "ChampSelect";
         var root = await ReadAsync(selecting ? "/lol-champ-select/v1/session" : "/lol-gameflow/v1/session", "读取队伍", token, allowMissing: true);
+        // 复用本轮已读会话。赛后只能按实际观察到的对局编号取详情，不能把历史首局当成本场。
+        if (!selecting && root is not null)
+        {
+            var game = LcuJson.Get(root.Value, "gameData");
+            var id = LcuJson.Number(game, "gameId");
+            if (id > 0)
+            {
+                CurrentGame = (id, (int)LcuJson.Number(LcuJson.Get(game, "queue"), "id"));
+            }
+        }
         var roster = root is not null ? LcuJson.ParseRoster(root.Value, phase, self.Puuid, self.SummonerId) : [];
         if (roster.Count > 0 || selecting || phase == "GameStart") return roster;
         var live = await ReadAsync("/liveclientdata/playerlist", "读取游戏内玩家", token, allowMissing: true, client: _gameClient);

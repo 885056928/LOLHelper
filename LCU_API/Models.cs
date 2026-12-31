@@ -14,6 +14,9 @@ public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int Cham
     public IReadOnlyList<int> PerkIds { get; init; } = [];
     public IReadOnlyList<int> MasteryIds { get; init; } = [];
     public IReadOnlyList<int> AugmentIds { get; init; } = [];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int? LeaguePointsDelta { get; init; }
+    public string PointsText => LeaguePointsDelta is int points ? $"{points:+0;-0;0} LP" : "";
     public string Result => Win switch { true => "胜", false => "负", _ => "未知" };
     public string Kda => $"{Kills} / {Deaths} / {Assists}";
     public string StartedAtText => StartedAt.ToOffset(TimeSpan.FromHours(8)).ToString("MM-dd HH:mm");

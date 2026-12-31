@@ -3,8 +3,59 @@
   <Window.InputBindings><KeyBinding Key="Escape" Command="ApplicationCommands.Close" /></Window.InputBindings>
   <Window.CommandBindings><CommandBinding Command="ApplicationCommands.Close" Executed="OnCloseCommand" /></Window.CommandBindings>
   <Grid Background="{StaticResource AnalysisBackgroundBrush}"><Grid Margin="18,8,12,8"><Grid.RowDefinitions><RowDefinition Height="30" /><RowDefinition Height="*" /><RowDefinition Height="24" /></Grid.RowDefinitions>
-    <DockPanel Margin="0,0,6,4"><Button Content="刷新数据" DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Padding="10,3" FontSize="12" /><TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="8,0" /><TextBlock Text="{Binding PhaseText}" Foreground="{StaticResource PrimaryBrush}" FontSize="12" Margin="0,0,12,0" /><TextBlock Text="{Binding Notice}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notice}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
+    <DockPanel Margin="0,0,6,4"><Button Content="刷新数据" DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Padding="10,3" FontSize="12" />
+      <Button Content="出装与符文" DockPanel.Dock="Right" Visibility="{Binding IsInChampionSelect, Converter={StaticResource BoolVisibility}}" Command="{Binding Guide.ToggleCommand}" Padding="10,3" Margin="0,0,8,0" FontSize="12" />
+      <TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="8,0" /><TextBlock Text="{Binding PhaseText}" Foreground="{StaticResource PrimaryBrush}" FontSize="12" Margin="0,0,12,0" /><TextBlock Text="{Binding Notice}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notice}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
     <views:AnalysisView Grid.Row="1" />
+    <Border Grid.Row="1" Width="510" HorizontalAlignment="Right" Margin="0,0,6,0" Padding="14,8"
+            Style="{StaticResource Panel}" BorderBrush="{StaticResource PrimaryBrush}" DataContext="{Binding Guide}"
+            Visibility="{Binding IsOpen, Converter={StaticResource BoolVisibility}}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <views:GameIcon IconId="{Binding ChampionId}" Width="32" Height="32" Margin="0,0,10,0" />
+          <Button DockPanel.Dock="Right" Command="{Binding ToggleCommand}" Content="收起" FontSize="12" Padding="10,4" Margin="6,0,0,0" />
+          <Button DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Content="刷新推荐" FontSize="12" Padding="10,4" />
+          <ComboBox DockPanel.Dock="Right" Width="90" Margin="0,0,8,0" ItemsSource="{Binding Lanes}" AutomationProperties.Name="推荐分路"
+                    SelectedItem="{Binding Lane}" Visibility="{Binding CanChooseLane, Converter={StaticResource BoolVisibility}}" />
+          <TextBlock Text="{Binding ChampionName}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Caption}" Margin="0,0,0,4" TextWrapping="Wrap" />
+        <TextBlock DockPanel.Dock="Bottom" Text="各项按场次推荐  ·  悬停查看说明  ·  不修改客户端" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Text="{Binding Balance}" Foreground="{StaticResource WarningBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,1,0,3">
+              <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+              </Style></TextBlock.Style>
+            </TextBlock>
+            <ItemsControl ItemsSource="{Binding Build.Rows}">
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,1">
+                  <DockPanel>
+                    <TextBlock Text="{Binding Label}" Width="86" FontSize="13" />
+                    <TextBlock Text="{Binding Sample}" Style="{StaticResource Caption}" DockPanel.Dock="Right" Margin="6,0,4,0" />
+                    <ItemsControl ItemsSource="{Binding Ids}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate>
+                        <views:GameIcon Category="{Binding DataContext.Category, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        IconId="{Binding}" Width="26" Height="26" Margin="0,0,5,0" />
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </DockPanel>
+                </Border>
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel Margin="0,3,0,0">
+              <DockPanel.Style><Style TargetType="DockPanel">
+                <Style.Triggers><DataTrigger Binding="{Binding Build}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+              </Style></DockPanel.Style>
+              <TextBlock Text="技能加点" FontSize="13" Width="86" />
+              <TextBlock Text="{Binding Build.SkillOrder}" FontFamily="Consolas" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" TextWrapping="Wrap" />
+            </DockPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
     <TextBlock Grid.Row="2" Text="全部模式最近 15 局   ·   每人每页 6 局   ·   点击战绩查看该局全员   ·   匿名玩家仅显示占位" FontSize="12" Foreground="{StaticResource MutedBrush}" />
   </Grid></Grid>
 </Window>

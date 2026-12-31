@@ -43,6 +43,8 @@ public sealed record AramMayhemRankings(string Patch, IReadOnlyList<MayhemChampi
 public sealed record MayhemRankingResult(AramMayhemRankings Rankings, DateTimeOffset CheckedAt, bool IsStale, string Message);
 public sealed record MayhemSelectionSnapshot(IReadOnlyList<RosterMember> Roster, bool IsAwaitingChampion)
 {
+    public int QueueId { get; init; }
+    public string Position { get; init; } = "";
     public bool IsMayhemSelection { get; init; }
     public int ChampionId { get; init; }
 }

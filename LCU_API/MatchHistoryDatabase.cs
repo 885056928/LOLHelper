@@ -32,8 +32,10 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
         {
             using var command = connection.CreateCommand();
             command.CommandText = """
-                SELECT Record FROM PlayerMatches WHERE Owner=$owner AND Player=$player
-                ORDER BY Started DESC, GameId DESC LIMIT $limit
+                SELECT m.Record, p.Delta FROM PlayerMatches m
+                LEFT JOIN LeaguePoints p ON m.Owner=m.Player AND p.Owner=m.Owner AND p.GameId=m.GameId
+                WHERE m.Owner=$owner AND m.Player=$player
+                ORDER BY m.Started DESC, m.GameId DESC LIMIT $limit
                 """;
             command.Parameters.AddWithValue("$owner", owner.Puuid);
             command.Parameters.AddWithValue("$player", player.Puuid);
@@ -43,7 +45,8 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
             while (reader.Read())
             {
                 token.ThrowIfCancellationRequested();
-                records.Add(Decode<MatchRecord>(reader.GetString(0)));
+                var match = Decode<MatchRecord>(reader.GetString(0));
+                records.Add(reader.IsDBNull(1) ? match : match with { LeaguePointsDelta = reader.GetInt32(1) });
             }
             return records;
         }, [], token);
@@ -81,6 +84,28 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
         if (added.Length == 0) return cached;
         var merged = added.Concat(cached).OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.GameId);
         return (personal ? merged : merged.Take(RecentLimit)).ToArray();
+    }
+
+    // 胜点和战绩到达顺序不固定，独立按账号及场次保存，增量同步不用重写原始战绩。
+    public Task<bool> SaveLeaguePointsAsync(PlayerProfile owner, long gameId, int delta, CancellationToken token)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner.Puuid);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(gameId);
+        return AccessAsync(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO LeaguePoints VALUES ($owner,$game,$delta) ON CONFLICT(Owner,GameId) DO UPDATE SET Delta=excluded.Delta";
+            command.Parameters.AddWithValue("$owner", owner.Puuid);
+            command.Parameters.AddWithValue("$game", gameId);
+            command.Parameters.AddWithValue("$delta", delta);
+            command.ExecuteNonQuery();
+            return true;
+        }, false, token);
+    }
+
+    public Task<bool> SaveReportMatchAsync(PlayerProfile owner, MatchRecord match, CancellationToken token)
+    {
+        return SaveHistoryAsync(owner, owner, [match], "ok", token);
     }
 
     private Task<bool> SaveHistoryAsync(PlayerProfile owner, PlayerProfile player, MatchRecord[] added, string status, CancellationToken token) =>
@@ -285,6 +310,7 @@ public sealed partial class MatchHistoryDatabase(string? file = null)
                     using var command = connection.CreateCommand();
                     command.CommandText = """
                         CREATE TABLE IF NOT EXISTS Players(Owner TEXT, Player TEXT, Profile TEXT NOT NULL, PRIMARY KEY(Owner,Player));
+                        CREATE TABLE IF NOT EXISTS LeaguePoints(Owner TEXT NOT NULL, GameId INTEGER NOT NULL, Delta INTEGER NOT NULL, PRIMARY KEY(Owner,GameId));
                         CREATE TABLE IF NOT EXISTS Matches(Owner TEXT, GameId INTEGER, QueueId INTEGER, Duration INTEGER, PRIMARY KEY(Owner,GameId));
                         CREATE TABLE IF NOT EXISTS PlayerMatches(Owner TEXT, Player TEXT, GameId INTEGER, Started INTEGER, Record TEXT NOT NULL, PRIMARY KEY(Owner,Player,GameId));
                         CREATE INDEX IF NOT EXISTS HistoryOrder ON PlayerMatches(Owner,Player,Started DESC,GameId DESC);

@@ -19,6 +19,8 @@ public sealed partial class MainViewModel : ObservableObject
         NavigateCommand = new RelayCommand(Navigate);
         ResetHistoryFiltersCommand = new RelayCommand(ResetHistoryFilters);
         OpenRecentMatchCommand = new RelayCommand(OpenRecentMatch);
+        DismissReportCommand = new RelayCommand(DismissReport);
+        OpenReportCommand = new RelayCommand(OpenReport);
         OpenCategoryCommand = new RelayCommand(OpenCategory);
         RefreshCommand = new RelayCommand(_ => { _refreshRequested = true; Notice = "已请求刷新，正在等待当前操作结束。"; });
         SelectPlayerCommand = new RelayCommand(x => SelectedPlayer = x as PlayerRowViewModel);
@@ -36,6 +38,8 @@ public sealed partial class MainViewModel : ObservableObject
     private int _personalPage;
     private bool _updatingPersonalPage;
     private LcuClient? _api;
+    private LcuEventListener? _events;
+    public ChampionGuideViewModel Guide { get; } = new();
     private readonly ReadyCheckAcceptanceState _acceptance = new();
     private readonly AutoMatchmakingState _autoMatchmaking = new();
     private readonly AutoHonorState _autoHonor = new();
@@ -265,12 +269,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(MonitorInterval);
         try
         {
             await RestoreHistoryAsync(cancellationToken);
             do
             {
+                var started = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
                     await RefreshControlAsync(cancellationToken);
@@ -286,6 +290,7 @@ public sealed partial class MainViewModel : ObservableObject
                     await StopMayhemRankingsAsync();
                     MayhemRankings.Clear();
                     await StopContentAsync();
+                    await StopSessionAsync();
                     _api?.Dispose();
                     _api = null;
                     ClearGameVersion();
@@ -310,8 +315,22 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 // 只在排队和确认阶段缩短同一串行监控的间隔，减少错过两轮之间短暂状态的机会。
                 var interval = AutoAcceptEnabled && _phase is ("Matchmaking" or "ReadyCheck") ? ReadyCheckInterval : MonitorInterval;
-                if (timer.Period != interval) timer.Period = interval;
-            } while (await timer.WaitForNextTickAsync(cancellationToken));
+                var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started);
+                if (_events is null)
+                {
+                    await Task.Delay(interval, cancellationToken);
+                }
+                else if (elapsed < interval)
+                {
+                    // 同一轮只消费一个唤醒信号，连续换人等事件最多每 250 毫秒复查一次。
+                    await _events.WaitAsync(interval - elapsed, cancellationToken);
+                    var remaining = TimeSpan.FromMilliseconds(250) - System.Diagnostics.Stopwatch.GetElapsedTime(started);
+                    if (remaining > TimeSpan.Zero)
+                    {
+                        await Task.Delay(remaining, cancellationToken);
+                    }
+                }
+            } while (!cancellationToken.IsCancellationRequested);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -323,6 +342,7 @@ public sealed partial class MainViewModel : ObservableObject
             await StopMayhemRankingsAsync();
             await StopContentAsync();
             await StopPersonalDetailsAsync();
+            await StopSessionAsync();
             _api?.Dispose();
             _api = null;
             ClearGameVersion();
@@ -333,6 +353,17 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private async Task StopSessionAsync()
+    {
+        if (_events is not null)
+        {
+            await _events.DisposeAsync();
+            _events = null;
+        }
+        await StopReportAsync();
+        await Guide.ResetAsync();
+    }
+
     private async Task RefreshControlAsync(CancellationToken token)
     {
         if (_api is null)
@@ -340,6 +371,7 @@ public sealed partial class MainViewModel : ObservableObject
             var connection = await LcuConnectionDiscovery.DiscoverAsync(token);
             if (connection is null) { ConnectionStatus = "等待客户端"; return; }
             _api = new LcuClient(connection, _acceptance, _autoMatchmaking, _autoHonor);
+            _events = new LcuEventListener(connection, token);
             ClientProcessId = connection.ClientWindowProcessId;
             await SetConnectedProfileAsync(await _api.GetCurrentProfileAsync(token));
             _refreshRequested = true;
@@ -356,6 +388,8 @@ public sealed partial class MainViewModel : ObservableObject
             MayhemRankings.Clear();
             // 同一个客户端可能切换账号；等待旧读取结束后清除旧账号内容，避免混用身份与统计。
             await StopContentAsync();
+            await StopReportAsync();
+            await Guide.ResetAsync();
             await SetConnectedProfileAsync(currentProfile);
             profileIconChanged = true;
             Allies.Clear();
@@ -387,6 +421,10 @@ public sealed partial class MainViewModel : ObservableObject
             ApplyMayhemSelection(false);
             await StopMayhemRankingsAsync();
             await StopContentAsync();
+            if (phase != "ChampSelect")
+            {
+                await Guide.ResetAsync();
+            }
             ApplyGamePhase(phase);
         }
         var honor = new AutoHonorResult("", true);
@@ -415,12 +453,14 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var selection = await _api.GetMayhemSelectionAsync(_profile!, token);
             roster = selection.Roster;
+            await Guide.ObserveAsync(_api, selection, token);
             await ObserveMayhemRankingsAsync(_api, selection.IsMayhemSelection, selection.ChampionId, token);
         }
         else
         {
             roster = await _api.GetRosterAsync(phase, _profile!, token);
         }
+        await ObserveReportAsync(_api, _profile!, phase, token);
         await ObserveAugmentOverlayGameAsync(token);
         var signature = phase is "ChampSelect" or "GameStart" or "InProgress" or "Reconnect"
             ? string.Join('|', roster.Select(x => $"{x.Team}:{x.Slot}:{x.SummonerId}:{x.Puuid}:{x.IsAnonymous}:{x.Name}")) : "";

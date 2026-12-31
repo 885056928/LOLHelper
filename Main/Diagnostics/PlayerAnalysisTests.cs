@@ -137,7 +137,7 @@ internal static class PlayerAnalysisTests
         }
     }
 
-    private static void Snapshot(Window window, string name)
+    internal static void Snapshot(Window window, string name)
     {
         var bitmap = new RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(window);
