@@ -4,7 +4,12 @@ using static LCU_API.LcuJson;
 
 namespace LCU_API;
 
-public sealed record TimelinePlayer(int? Gold, int? Experience, int? Minions);
+public sealed record TimelinePlayer(int? Gold, int? Experience, int? Minions)
+{
+    // 老缓存和部分客户端帧没有坐标，保留未知状态，避免把缺失位置画到基地。
+    public int? X { get; init; }
+    public int? Y { get; init; }
+}
 public sealed record TimelineFrame(int Time, IReadOnlyDictionary<int, TimelinePlayer> Players);
 
 public sealed record TimelineEvent(int Time, string Kind, int Actor)
@@ -69,7 +74,13 @@ public sealed record MatchTimeline(long GameId, string Platform, bool Detailed, 
                     return;
                 }
                 var cs = OptionalStat(entry, "minionsKilled") + OptionalStat(entry, "jungleMinionsKilled");
-                if (!samples.TryAdd(participant, new TimelinePlayer(OptionalStat(entry, "totalGold"), OptionalStat(entry, "xp"), cs)))
+                var position = Get(entry, "position");
+                var sample = new TimelinePlayer(OptionalStat(entry, "totalGold"), OptionalStat(entry, "xp"), cs)
+                {
+                    X = OptionalStat(position, "x"),
+                    Y = OptionalStat(position, "y")
+                };
+                if (!samples.TryAdd(participant, sample))
                 {
                     throw new JsonException("时间线帧含重复参与者。");
                 }

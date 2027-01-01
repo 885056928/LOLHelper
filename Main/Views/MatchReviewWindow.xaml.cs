@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Controls;
 using System.Windows;
 using System.Windows.Input;
 using Main.ViewModels;
@@ -44,6 +45,22 @@ public partial class MatchReviewWindow : Window
             {
                 main.HistoryAccountChanging -= window.OnAccountChanging;
             }
+        }
+    }
+
+    private void OnChartClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is GoldChart chart && chart.TimeAt(e.GetPosition(chart).X) is int time)
+        {
+            _model.Seek(time);
+        }
+    }
+
+    private void OnEventSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (EventList.SelectedItem is ReviewEvent selected)
+        {
+            EventList.ScrollIntoView(selected);
         }
     }
 

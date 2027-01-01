@@ -23,7 +23,27 @@ public sealed class GoldChart : FrameworkElement
         get => (ReviewEvent?)GetValue(SelectionProperty);
         set => SetValue(SelectionProperty, value);
     }
+    public static readonly DependencyProperty EventsProperty = DependencyProperty.Register(nameof(Events),
+        typeof(IReadOnlyList<ReviewEvent>), typeof(GoldChart), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public IReadOnlyList<ReviewEvent>? Events
+    {
+        get => (IReadOnlyList<ReviewEvent>?)GetValue(EventsProperty);
+        set => SetValue(EventsProperty, value);
+    }
+
+    private const double LeftMargin = 58;
+    private const double RightMargin = 24;
     private double? _hover;
+
+    internal int? TimeAt(double x)
+    {
+        var width = ActualWidth - LeftMargin - RightMargin;
+        if (Points is not { Count: >= 2 } points || points[^1].Time <= 0 || width <= 0 || x < LeftMargin || x > LeftMargin + width)
+        {
+            return null;
+        }
+        return (int)Math.Round(points[^1].Time * ((x - LeftMargin) / width));
+    }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -55,8 +75,8 @@ public sealed class GoldChart : FrameworkElement
         }
 
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-        const double left = 58;
-        var width = ActualWidth - left - 24;
+        const double left = LeftMargin;
+        var width = ActualWidth - left - RightMargin;
         var middle = ActualHeight / 2;
         var radius = middle - 30;
         if (width <= 0 || radius <= 0)
@@ -108,6 +128,22 @@ public sealed class GoldChart : FrameworkElement
             }
             dc.DrawEllipse(color, null, b, 2, 2);
             previous = point;
+        }
+        var accent = (Brush)FindResource("WarningBrush");
+        foreach (var item in Events ?? [])
+        {
+            if (item.Time <= points[^1].Time && item.Category is "阵亡" or "团战" or "转折")
+            {
+                dc.DrawEllipse(item.Category == "阵亡" ? red : accent, null,
+                    new Point(Horizontal(item.Time), middle + radius + 5), 3, 3);
+            }
+        }
+        // 事件线按实际时刻绘制，经济数值始终标注所用采样时间，缺失区间不插值。
+        if (Selection is { } selection && selection.Time <= points[^1].Time)
+        {
+            var marker = Horizontal(selection.Time);
+            dc.DrawLine(new Pen(accent, 1) { DashStyle = DashStyles.Dash }, new Point(marker, middle - radius),
+                new Point(marker, middle + radius + 6));
         }
         var x = _hover ?? Horizontal(Selection?.Time ?? points[^1].Time);
         var active = points.MinBy(p => Math.Abs(Horizontal(p.Time) - x))!;

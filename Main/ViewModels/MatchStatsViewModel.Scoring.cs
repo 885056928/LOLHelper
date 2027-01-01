@@ -41,7 +41,11 @@ public sealed class ScoreWeight : ObservableObject
 public sealed partial class MatchStatsViewModel
 {
     #region 属性
-    private sealed record PlayerScore(double Value, string Award, string Hint);
+    internal sealed record PlayerScore(double Value, string Award, string Hint)
+    {
+        public string Mode { get; init; } = "基础";
+        public IReadOnlyList<ScorePart> Parts { get; init; } = [];
+    }
     private readonly Dictionary<MatchPlayer, PlayerScore> _scores = new(ReferenceEqualityComparer.Instance);
     public IReadOnlyList<ScoreWeight> Weights { get; private set; } = [];
     private bool IsAram => _details.Players.FirstOrDefault()?.Record.QueueId is 450 or 2400;
@@ -113,8 +117,6 @@ public sealed partial class MatchStatsViewModel
     private static void ScoreTeams(IReadOnlyList<MatchTeamViewModel> teams, IReadOnlyList<ScoreWeight> weights,
         Dictionary<MatchPlayer, PlayerScore> scoresByPlayer)
     {
-        var canAward = teams.Count == 2 && teams.All(x => x.Players.All(p => p.TeamId > 0)) &&
-            teams[0].Players.Count == teams[1].Players.Count && teams.Any(x => x.Win == true) && teams.Any(x => x.Win == false);
         foreach (var team in teams)
         {
             var players = team.Players;
@@ -144,15 +146,37 @@ public sealed partial class MatchStatsViewModel
                 var weighted = components.Sum(x => x.Values[i] * x.Weight.Value) / total;
                 scores[i] = Math.Round(Math.Clamp(50 + 20 * weighted, 0, 100), 1);
             }
-            var best = scores.Max();
-            var unique = canAward && scores.Count(x => x == best) == 1;
             for (var i = 0; i < players.Count; i++)
             {
-                var award = unique && scores[i] == best ? (team.Win == true ? "MVP" : "SVP") : "";
                 var lines = components.Select(x =>
                     $"{x.Weight.Name}  {100d * x.Weight.Value / total:0.#}%    {20 * x.Values[i] * x.Weight.Value / total:+0.0;-0.0;0.0} 分");
                 var hint = "队内基准 50 分 · 有效权重与加减分\n" + string.Join("\n", lines);
-                scoresByPlayer[players[i]] = new PlayerScore(scores[i], award, hint);
+                scoresByPlayer[players[i]] = new PlayerScore(scores[i], "", hint);
+            }
+        }
+        AssignAwards(teams, scoresByPlayer);
+    }
+
+    private static void AssignAwards(IReadOnlyList<MatchTeamViewModel> teams, Dictionary<MatchPlayer, PlayerScore> scores)
+    {
+        if (teams.Count != 2 || teams[0].Players.Count != teams[1].Players.Count ||
+            !teams.Any(x => x.Win == true) || !teams.Any(x => x.Win == false) ||
+            teams.Any(t => t.Players.Any(p => p.TeamId <= 0)))
+        {
+            return;
+        }
+        foreach (var team in teams)
+        {
+            if (!team.Players.All(scores.ContainsKey))
+            {
+                continue;
+            }
+            var best = team.Players.Max(p => scores[p].Value);
+            var winners = team.Players.Where(p => scores[p].Value == best).ToArray();
+            if (winners.Length == 1)
+            {
+                var first = winners[0];
+                scores[first] = scores[first] with { Award = team.Win == true ? "MVP" : "SVP" };
             }
         }
     }

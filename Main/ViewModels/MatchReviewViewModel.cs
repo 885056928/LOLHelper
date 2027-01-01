@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Input;
 using LCU_API;
 
 namespace Main.ViewModels;
@@ -14,6 +15,7 @@ internal sealed class MatchReviewViewModel : ObservableObject
     public MatchReviewViewModel(MatchDetailsViewModel details)
     {
         _details = details;
+        LocateDeathCommand = new RelayCommand(LocateDeath);
         if (details.SettingsOwner?.Preferences is { } settings)
         {
             Endpoint = settings.Endpoint;
@@ -22,6 +24,7 @@ internal sealed class MatchReviewViewModel : ObservableObject
         Players = details.Players.OrderByDescending(p => p.IsSelf).Select(p => new ReviewPlayer(p,
             $"{p.Team} · {TimelineAnalysis.Champion(p)}{(p.IsSelf ? "（本人）" : "")}")).ToArray();
         _selected = Players.First();
+        UpdateScores();
         UpdateFocus();
     }
 
@@ -29,6 +32,9 @@ internal sealed class MatchReviewViewModel : ObservableObject
     private readonly MatchDetailsViewModel _details;
     private ReviewPlayer _selected;
     private MatchTimeline? _timeline;
+    private ReviewEvent? _selectedEvent;
+    private string _scoreMode = "分位置评分";
+    private Dictionary<MatchPlayer, MatchStatsViewModel.PlayerScore> _scores = [];
     private string _category = "全部事件";
     private bool _onlyFocus;
     private string _status = "";
@@ -36,6 +42,42 @@ internal sealed class MatchReviewViewModel : ObservableObject
     private bool _busy;
     private IReadOnlyList<ReviewEvent> _all = [];
     private IReadOnlyList<ReviewComment> _comments = [];
+
+    public ReviewEvent? SelectedEvent
+    {
+        get => _selectedEvent;
+        set
+        {
+            if (Set(ref _selectedEvent, value))
+            {
+                OnPropertyChanged(nameof(ReviewHint));
+            }
+        }
+    }
+    public IReadOnlyList<ReviewEvent> Deaths { get; private set; } = [];
+    public IReadOnlyList<ReviewEvent> MappedDeaths { get; private set; } = [];
+    public bool HasMap => MappedDeaths.Count > 0;
+    public bool Rift => Selected.Player.Record.HasLanes;
+    public string DeathSummary => $"阵亡记录 {Deaths.Count} 次 · 可定位 {MappedDeaths.Count} 次";
+    public string FightSummary { get; private set; } = "";
+    public IReadOnlyList<string> ScoreModes { get; } = ["分位置评分", "基础评分"];
+    public string ScoreMode
+    {
+        get => _scoreMode;
+        set
+        {
+            if (value is not null && Set(ref _scoreMode, value))
+            {
+                UpdateScores();
+            }
+        }
+    }
+    public MatchStatsViewModel.PlayerScore? Score => _scores.GetValueOrDefault(Selected.Player);
+    public string ScoreTitle => Score is { } score ? $"{score.Mode}  {score.Value:0.0}  {score.Award}" : "评分 —";
+    public string ScoreNote => Score is null ? "缺少可比数据或有效权重" :
+        ScoreMode == "分位置评分" && Score.Mode == "基础" ? "分路或时间线不足，已用基础评分" : "";
+    public string Awards => string.Join("    ", _scores.Where(s => s.Value.Award.Length > 0)
+        .OrderBy(s => s.Value.Award).Select(s => $"{s.Value.Award}  {TimelineAnalysis.Champion(s.Key)} {s.Value.Value:0.0}"));
 
     public string Title => _details.Title;
     public IReadOnlyList<ReviewPlayer> Players { get; }
@@ -98,12 +140,21 @@ internal sealed class MatchReviewViewModel : ObservableObject
     public IReadOnlyList<ReviewComment> Comments { get => _comments; private set => Set(ref _comments, value); }
     public string EventCount => $"{Events.Count} 条";
     public string EmptyHint => Events.Count > 0 ? "" : Busy ? "正在读取…" : "当前条件下没有可用事件";
-    public string ReviewHint { get; private set; } = "";
+    public string ReviewHint
+    {
+        get
+        {
+            var focus = SelectedEvent?.Death is not null ? SelectedEvent : Deaths.FirstOrDefault();
+            return focus is not null ? $"回看 {focus.Stamp} 阵亡前的路线、技能和队友位置，再对照后续资源变化。" :
+                "结合终局贡献与关键事件核对参战时机。没有记录的操作无法从终局数据还原。";
+        }
+    }
     public string Endpoint { get; set; } = "";
     public string Model { get; set; } = "";
     #endregion
 
     #region 命令
+    public ICommand LocateDeathCommand { get; }
     #endregion
 
     #region 方法
@@ -133,6 +184,7 @@ internal sealed class MatchReviewViewModel : ObservableObject
             _timeline = timeline;
             Gold = points;
             OnPropertyChanged(nameof(Gold));
+            UpdateScores();
             UpdateFocus();
             var source = _details.Demo ? "演示时间线" : timeline.Detailed ? "战绩服务" : "客户端时间线";
             var note = string.IsNullOrEmpty(timeline.Notice) || _details.Demo ? "" : $" · {timeline.Notice}";
@@ -157,15 +209,59 @@ internal sealed class MatchReviewViewModel : ObservableObject
         }
     }
 
+    private void UpdateScores()
+    {
+        _scores = MatchStatsViewModel.ReviewScores(_details.Teams, _timeline,
+            _details.SettingsOwner?.Preferences ?? AssistantSettings.Defaults, ScoreMode == "分位置评分");
+        OnPropertyChanged(nameof(Awards));
+        NotifyScore();
+    }
+
+    private void NotifyScore()
+    {
+        OnPropertyChanged(nameof(Score));
+        OnPropertyChanged(nameof(ScoreTitle));
+        OnPropertyChanged(nameof(ScoreNote));
+    }
+
+    private void LocateDeath(object? parameter)
+    {
+        if (parameter is ReviewEvent { Death: not null } death && Deaths.Contains(death))
+        {
+            // 地图定位只在原筛选隐藏了目标时切换分类，保留“仅看所选英雄”。
+            if (!Events.Contains(death))
+            {
+                Category = "阵亡";
+            }
+            SelectedEvent = death;
+        }
+    }
+
+    internal void Seek(int time)
+    {
+        // 曲线只定位到当前可见的事件，避免用户看完一个时间点后丢失筛选。
+        SelectedEvent = Events.MinBy(e => (Math.Abs(e.Time - time), e.Category is "阵亡" or "团战" or "转折" ? 0 : 1));
+    }
+
     private void UpdateFocus()
     {
         var player = Selected.Player;
         _all = _timeline is null ? [] : TimelineAnalysis.Analyze(_timeline, _details.Players, player, Gold);
         Filter();
+        NotifyScore();
+        Deaths = _all.Where(e => e.Death is not null).ToArray();
+        MappedDeaths = Deaths.Where(e => e.Death!.Mapped).ToArray();
+        var fights = _all.Where(e => e.Category == "团战").ToArray();
+        var joined = fights.Where(e => e.Related).ToArray();
+        FightSummary = fights.Length == 0 ? "未识别到团战" :
+            $"直接参战 {joined.Length}/{fights.Length} 场 · 交换占优 {joined.Count(e => e.FightResult == "占优")} · 持平 {joined.Count(e => e.FightResult == "持平")} · 吃亏 {joined.Count(e => e.FightResult == "吃亏")}";
+        OnPropertyChanged(nameof(Deaths));
+        OnPropertyChanged(nameof(MappedDeaths));
+        OnPropertyChanged(nameof(HasMap));
+        OnPropertyChanged(nameof(Rift));
+        OnPropertyChanged(nameof(DeathSummary));
+        OnPropertyChanged(nameof(FightSummary));
         var order = _all.Where(x => x.Category == "加点").Select(x => x.Text).ToArray();
-        var focus = _all.FirstOrDefault(x => x.Category == "阵亡");
-        ReviewHint = focus is not null ? $"回看 {focus.Stamp} 阵亡前的路线、技能和队友位置，再对照后续资源变化。" :
-            "结合终局贡献与关键事件核对参战时机。没有记录的操作无法从终局数据还原。";
         OnPropertyChanged(nameof(ReviewHint));
 
         // 事实仅包含本地英雄资料、标准模式和相对时间，不拼入玩家名称、账号标识、备注或原始接口数据。
@@ -217,6 +313,7 @@ internal sealed class MatchReviewViewModel : ObservableObject
 
     private void Filter()
     {
+        SelectedEvent = null;
         Events = _all.Where(x => (!OnlyFocus || x.Related) && (Category switch
         {
             "全部事件" => true,

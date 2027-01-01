@@ -11,11 +11,13 @@ public sealed record GoldPoint(int Time, long Blue, long Red)
 
 public sealed record ReviewEvent(int Time, string Category, string Text, string Detail = "", int ItemId = 0, bool Related = false)
 {
+    public DeathInfo? Death { get; init; }
+    public string FightResult { get; init; } = "";
     public string Stamp => TimelineAnalysis.Clock(Time);
 }
 
 /// <summary>仅使用本局实测帧，分路、经济或坐标缺失时不从最终战绩倒推。</summary>
-internal static class TimelineAnalysis
+internal static partial class TimelineAnalysis
 {
     internal const int Minute = 60000;
 
@@ -55,7 +57,8 @@ internal static class TimelineAnalysis
     {
         var result = new List<ReviewEvent>();
         var members = players.Where(p => p.ParticipantId > 0).ToDictionary(p => p.ParticipantId!.Value);
-        var selected = focus.ParticipantId ?? -1;
+        // 事件中的 0 通常代表非英雄来源或缺失编号，不能和旧详情里的无效编号相认。
+        var selected = focus.ParticipantId is > 0 ? focus.ParticipantId.Value : -1;
         string Name(int id)
         {
             if (!members.TryGetValue(id, out var player))
@@ -66,6 +69,8 @@ internal static class TimelineAnalysis
             return $"{side}·{Champion(player)}";
         }
 
+        var fights = FindFights(timeline);
+        var deathNumber = 0;
         var purchases = new List<TimelineEvent>();
         var kills = new List<TimelineEvent>();
         var resources = new List<ReviewEvent>();
@@ -77,10 +82,13 @@ internal static class TimelineAnalysis
                 case "CHAMPION_KILL":
                     kills.Add(e);
                     var assist = e.Assists.Length > 0 ? "助攻 " + string.Join("、", e.Assists.Select(Name)) : "";
-                    var place = e.X is int x && e.Y is int y ? DeathLocation(x, y, focus.Record.QueueId) : "位置未提供";
+                    var place = HasCoordinates(e.X, e.Y) ? Location(e.X!.Value, e.Y!.Value, focus.Record.QueueId, "阵亡坐标") : "位置未提供";
                     var action = e.Victim == selected ? "阵亡" : mine ? "击杀" : e.Assists.Contains(selected) ? "助攻" : "击杀";
-                    result.Add(new ReviewEvent(e.Time, action, $"{Name(e.Actor)} 击杀 {Name(e.Victim)}",
-                        (place + "    " + assist).TrimEnd(), Related: mine || e.Victim == selected || e.Assists.Contains(selected)));
+                    var row = new ReviewEvent(e.Time, action, $"{Name(e.Actor)} 击杀 {Name(e.Victim)}",
+                        (place + "    " + assist).TrimEnd(), Related: mine || e.Victim == selected || e.Assists.Contains(selected));
+                    result.Add(action == "阵亡"
+                        ? DescribeDeath(row, ++deathNumber, e, focus, timeline, members, fights)
+                        : row);
                     break;
                 case "ELITE_MONSTER_KILL":
                 case "BUILDING_KILL":
@@ -127,7 +135,7 @@ internal static class TimelineAnalysis
             var action = item.Kind switch { "ITEM_SOLD" => "卖出", "ITEM_DESTROYED" => "消耗或合成", _ => "购买" };
             result.Add(new ReviewEvent(item.Time, "装备", $"{action} · {name}", ItemId: item.Item, Related: true));
         }
-        AddFights(result, kills, resources, members, selected);
+        AddFights(result, fights, resources, members, focus, selected, gold);
         AddTurns(result, gold, kills, resources, members);
         AddLane(result, timeline, focus, players);
         return result.OrderBy(x => x.Time).ToArray();
@@ -138,7 +146,7 @@ internal static class TimelineAnalysis
         return GameIconCatalog.ChampionName(player.Record.ChampionId, $"英雄 {player.Record.ChampionId}");
     }
 
-    private static string DeathLocation(int x, int y, int queue)
+    private static string Location(int x, int y, int queue, string label)
     {
         // 区域只作方位提示，原始坐标始终保留，其他地图不套用峡谷尺度。
         var region = "";
@@ -168,10 +176,10 @@ internal static class TimelineAnalysis
                 _ => sum < river ? "蓝方野区" : "红方野区"
             };
         }
-        return (region.Length > 0 ? $"约在{region} · " : "") + $"阵亡坐标 ({x}, {y})";
+        return (region.Length > 0 ? $"约在{region} · " : "") + $"{label} ({x}, {y})";
     }
 
-    private static string Lane(string lane)
+    internal static string Lane(string lane)
     {
         return lane switch
         {
@@ -196,14 +204,18 @@ internal static class TimelineAnalysis
         };
     }
 
+    internal static string Position(MatchTimeline data, MatchPlayer player)
+    {
+        return player.ParticipantId is int id ? data.Positions.GetValueOrDefault(id, player.Record.TeamPosition) : "";
+    }
+
     private static void AddLane(List<ReviewEvent> rows, MatchTimeline data, MatchPlayer player, IReadOnlyList<MatchPlayer> players)
     {
-        if (player.ParticipantId is not int id || !data.Positions.TryGetValue(id, out var lane) ||
-            !player.Record.HasLanes)
+        if (player.ParticipantId is not int id || !player.Record.HasLanes || Position(data, player) is not { Length: > 0 } lane)
         {
             return;
         }
-        var pair = players.Where(p => p.TeamId > 0 && p.ParticipantId is int n && data.Positions.GetValueOrDefault(n) == lane).ToArray();
+        var pair = players.Where(p => p.TeamId > 0 && p.ParticipantId > 0 && Position(data, p) == lane).ToArray();
         if (pair.Length != 2 || pair[0].TeamId == pair[1].TeamId || !pair.Contains(player))
         {
             return;
@@ -231,44 +243,6 @@ internal static class TimelineAnalysis
                 rows.Add(new ReviewEvent(frame.Time, "对线", $"{Lane(lane)}对位 · {Champion(opponent)}",
                     string.Join("    ", differences), Related: true));
             }
-        }
-    }
-
-    private static void AddFights(List<ReviewEvent> rows, List<TimelineEvent> kills, List<ReviewEvent> resources,
-        Dictionary<int, MatchPlayer> members, int selected)
-    {
-        // 相邻击杀间隔不超过 20 秒，且距当前交战中心不超过 2500 码。没有坐标时不把异地击杀合成团战。
-        const int maxGap = 20000;
-        const int radius = 2500;
-        var fight = new List<TimelineEvent>();
-        foreach (var kill in kills.Where(k => k.X.HasValue && k.Y.HasValue))
-        {
-            if (fight.Count > 0)
-            {
-                var dx = kill.X!.Value - fight.Average(k => (double)k.X!.Value);
-                var dy = kill.Y!.Value - fight.Average(k => (double)k.Y!.Value);
-                if (kill.Time - fight[^1].Time > maxGap || dx * dx + dy * dy > radius * radius)
-                {
-                    Finish();
-                    fight.Clear();
-                }
-            }
-            fight.Add(kill);
-        }
-        Finish();
-
-        void Finish()
-        {
-            if (fight.Count < 3)
-            {
-                return;
-            }
-            var end = fight[^1].Time;
-            var involved = fight.Any(x => x.Actor == selected || x.Victim == selected || x.Assists.Contains(selected));
-            var after = resources.Where(r => r.Time > end && r.Time - end <= 90000).Select(r => r.Text);
-            var note = involved ? "有击杀、助攻或阵亡记录" : "无直接参战记录";
-            rows.Add(new ReviewEvent(fight[0].Time, "团战", $"至 {Clock(end)} · {Exchanges(fight, members)}",
-                string.Join("    ", new[] { note }.Concat(after.Select(x => "战后 " + x))), Related: involved));
         }
     }
 

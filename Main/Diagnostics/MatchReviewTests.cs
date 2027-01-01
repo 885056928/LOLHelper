@@ -30,6 +30,8 @@ internal static class MatchReviewTests
         var timeline = await api.GetTimelineAsync(Owner, Game, people, default);
         SelfTests.Equal(timeline.Detailed && timeline.Positions[1] == "MIDDLE", true, "匹配详细时间线分路");
         SelfTests.Equal(timeline.Events[0].Actor, 1, "按身份校正参与者编号");
+        SelfTests.Equal(timeline.Frames[0].Players[1].X, 6240, "位置随参与者编号校正");
+        SelfTests.Equal(timeline.Frames[0].Players[2].X, null, "缺失的帧坐标保持未知");
         var gold = TimelineAnalysis.Economy(timeline, people);
         SelfTests.Equal(gold.Count, 2, "不完整帧不参与经济计算");
         SelfTests.Equal(gold[0].Gap, 300L, "经济差按真实队伍计算");
@@ -66,6 +68,8 @@ internal static class MatchReviewTests
         SelfTests.Equal(probe.Contains("Detailed") && probe.Contains("Ready") &&
             !probe.Contains("private") && !probe.Contains("9876543210"), true, "诊断仅读取时间线与录像状态，不输出标识");
         await CheckCacheAndAiAsync(people, timeline, fallback, mock);
+        CheckCombat();
+        CheckScores();
         await CheckWindowAsync();
     }
 
@@ -79,6 +83,15 @@ internal static class MatchReviewTests
             await db.GetTimelineAsync(Owner, Game, _ => Task.FromResult(timeline), false, default);
             var retained = await db.GetTimelineAsync(Owner, Game, _ => Task.FromResult(fallback), true, default);
             SelfTests.Equal(retained?.Detailed, true, "不以基础事件覆盖完整帧");
+            var noLocation = timeline with
+            {
+                Frames = timeline.Frames.Select(f => f with
+                {
+                    Players = f.Players.ToDictionary(p => p.Key, p => p.Value with { X = null, Y = null })
+                }).ToArray()
+            };
+            var preserved = await db.GetTimelineAsync(Owner, Game, _ => Task.FromResult(noLocation), true, default);
+            SelfTests.Equal(preserved?.Frames[0].Players[1].Y, 5120, "缓存刷新保留较完整的位置帧");
             using var cancelled = new CancellationTokenSource();
             Task<MatchTimeline> CancelRead(CancellationToken token)
             {
@@ -143,9 +156,96 @@ internal static class MatchReviewTests
         }
     }
 
+    private static void CheckCombat()
+    {
+        var players = MatchDetailsViewModel.CreateDemoDetails(Game, Owner).Players;
+        var data = TimelineDemo.Create(Game);
+        TimelineEvent[] events =
+        [
+            new(300000, "CHAMPION_KILL", 6) { Victim = 1, X = 1000, Y = 13000 },
+            new(302000, "CHAMPION_KILL", 3) { Victim = 8, X = 12000, Y = 1100 },
+            new(306000, "CHAMPION_KILL", 2) { Victim = 6, X = 1420, Y = 12900 },
+            new(310000, "CHAMPION_KILL", 4) { Victim = 9, X = 12500, Y = 1400 },
+            new(326000, "CHAMPION_KILL", 7) { Victim = 2, X = 1600, Y = 12500 },
+            new(329000, "CHAMPION_KILL", 5) { Victim = 10, X = 12400, Y = 1000 },
+            new(360000, "BUILDING_KILL", 6) { Team = 100, Detail = "TOWER_BUILDING" },
+            new(360001, "ELITE_MONSTER_KILL", 6) { Team = 200, Detail = "BARON_NASHOR" }
+        ];
+        var invalid = players[0] with { ParticipantId = 0 };
+        var missing = data with { Events = [new TimelineEvent(1000, "CHAMPION_KILL", 0)] };
+        SelfTests.Equal(TimelineAnalysis.Analyze(missing, [invalid], invalid, []).Any(e => e.Related), false, "无效编号不关联缺失来源的事件");
+        var concurrent = data with { Events = events };
+        var rows = TimelineAnalysis.Analyze(concurrent, players, players[0], TimelineAnalysis.Economy(concurrent, players));
+        var fights = rows.Where(r => r.Category == "团战").ToArray();
+        SelfTests.Equal(fights.Length, 2, "异地击杀交错时分别成团，间隔恰为 20 秒不断链");
+        SelfTests.Equal(fights[0].Related && !fights[1].Related, true, "异地团战分别判断直接参与");
+        SelfTests.Equal(fights[0].FightResult, "吃亏", "蓝方交换视角");
+        SelfTests.Equal(fights[1].FightResult, "占优", "异地交换结果");
+        SelfTests.Equal(fights[0].Detail.Contains("相对经济变化"), true, "真实采样区间");
+        var red = TimelineAnalysis.Analyze(concurrent, players, players[5], []);
+        SelfTests.Equal(red.First(x => x.Category == "团战").FightResult, "占优", "红方交换视角");
+        var death = rows.Single(r => r.Death is not null);
+        SelfTests.Equal(death.Death!.Kind, "团战阵亡", "精确关联交错团战");
+        SelfTests.Equal(death.Detail.Contains("丢失防御塔") && !death.Detail.Contains("纳什男爵"), true, "阵亡后只统计 60 秒内资源");
+        SelfTests.Equal(death.Text.Contains("孤立"), false, "旧缓存无队友位置不判断孤立");
+
+        var isolated = data with
+        {
+            Events =
+            [
+                new(301000, "CHAMPION_KILL", 6) { Victim = 1, X = 7500, Y = 7500, Assists = [7] },
+                new(330000, "ELITE_MONSTER_KILL", 0) { Detail = "DRAGON" },
+                new(344000, "BUILDING_KILL", 1) { Team = 200, Detail = "TOWER_BUILDING" },
+                new(480000, "CHAMPION_KILL", 6) { Victim = 1 }
+            ],
+            Frames = data.Frames.Select(f => f with
+            {
+                Players = f.Players.ToDictionary(p => p.Key, p => p.Value with { X = 1000, Y = 1000 })
+            }).ToArray()
+        };
+        var deaths = TimelineAnalysis.Analyze(isolated, players, players[0], []).Where(r => r.Death is not null).ToArray();
+        SelfTests.Equal(deaths[0].Text.Contains("被抓") && deaths[0].Text.Contains("少打多") && deaths[0].Text.Contains("孤立"), true, "帧插值识别人数劣势");
+        SelfTests.Equal(deaths[0].Detail.Contains("归属未知") && deaths[0].Detail.Contains("取得防御塔"), true, "不把己方交换或未知资源算作损失");
+        SelfTests.Equal(deaths[1].Death!.Mapped, false, "坐标缺失保留记录但不画点");
+        SelfTests.Equal(deaths[1].Death!.Kind, "对线期单杀", "对线单杀");
+    }
+
+    private static void CheckScores()
+    {
+        var players = MatchDetailsViewModel.CreateDemoDetails(Game, Owner).Players;
+        var teams = players.GroupBy(p => p.TeamId).Select(g => new MatchTeamViewModel(g.ToArray())).ToArray();
+        var timeline = TimelineDemo.Create(Game);
+        var scores = MatchStatsViewModel.ReviewScores(teams, timeline, AssistantSettings.Defaults, true);
+        SelfTests.Equal(scores.Count, 10, "全员分位置复盘");
+        SelfTests.Equal(scores.Values.Count(s => s.Award is "MVP" or "SVP"), 2, "胜负双方各评选唯一最高分");
+        SelfTests.Equal(scores[players[2]].Parts.MaxBy(x => x.Weight)?.Name, "支援", "辅助侧重视野和保护");
+        SelfTests.Equal(scores[players[1]].Parts.MaxBy(x => x.Weight)?.Name, "资源", "打野侧重资源");
+        var noLane = timeline with { Positions = new Dictionary<int, string>() };
+        var fallback = MatchStatsViewModel.ReviewScores(teams, noLane, AssistantSettings.Defaults, true);
+        var basic = MatchStatsViewModel.ReviewScores(teams, timeline, AssistantSettings.Defaults, false);
+        SelfTests.Equal(fallback.All(s => s.Value == basic[s.Key]), true, "分路不足整局回退基础权重");
+        var tied = players.Select(p => players[0] with
+        {
+            ParticipantId = p.ParticipantId, TeamId = p.TeamId, Record = Game with { Win = p.TeamId == 100 }
+        }).ToArray();
+        var identical = timeline with
+        {
+            Events = [],
+            Frames = [new TimelineFrame(300000, Enumerable.Range(1, 10).ToDictionary(i => i, i => new TimelinePlayer(1500, 950, 28)))]
+        };
+        var tiedTeams = tied.GroupBy(p => p.TeamId).Select(g => new MatchTeamViewModel(g.ToArray())).ToArray();
+        var tiedScores = MatchStatsViewModel.ReviewScores(tiedTeams, identical, AssistantSettings.Defaults, true);
+        SelfTests.Equal(tiedScores.Count == 10 && tiedScores.Values.All(s => s.Value == 50 && s.Award == ""), true, "对位持平不授予并列 MVP");
+        var bridge = Game with { QueueId = 2400 };
+        var aram = MatchDetailsViewModel.CreateDemoDetails(bridge, Owner).Players;
+        var groups = aram.GroupBy(p => p.TeamId).Select(g => new MatchTeamViewModel(g.ToArray())).ToArray();
+        var bridgeScores = MatchStatsViewModel.ReviewScores(groups, TimelineDemo.Create(bridge), AssistantSettings.Defaults, true);
+        SelfTests.Equal(bridgeScores.Values.All(s => s.Mode == "大乱斗" && s.Parts.All(x => x.Name != "对线")), true, "海克斯大乱斗不猜测分路");
+    }
+
     private static async Task CheckWindowAsync()
     {
-        var details = new MatchDetailsViewModel(Game, Owner, demo: true);
+        var details = new MatchDetailsViewModel(Game with { Deaths = 2 }, Owner, demo: true);
         await details.LoadAsync(default);
         var window = new MatchReviewWindow(details) { Width = 960, Height = 650, ShowActivated = false };
         try
@@ -166,8 +266,38 @@ internal static class MatchReviewTests
             ((CheckBox)window.FindName("AiToggle")).IsChecked = false;
             window.Width = 1120;
             window.Height = 800;
+            var chart = (GoldChart)window.FindName("EconomyChart");
+            SelfTests.Equal(chart.TimeAt(0), null, "坐标轴区域不触发定位");
+            model.Seek(591000);
+            SelfTests.Equal(model.SelectedEvent?.Category, "团战", "曲线定位保留分类");
+            model.LocateDeathCommand.Execute(model.Deaths[0]);
+            SelfTests.Equal(model.Category, "阵亡", "地图定位隐藏的阵亡");
+            SelfTests.Equal(model.SelectedEvent?.Time, 591000, "地图选择对应事件");
+            SelfTests.Equal(model.Score?.Mode, "中路", "分路评分");
+            model.ScoreMode = "基础评分";
+            SelfTests.Equal(model.Score?.Mode, "基础", "基础评分手动切换");
+            model.ScoreMode = "分位置评分";
+            model.Selected = model.Players[1];
+            SelfTests.Equal(model.SelectedEvent, null, "切换英雄清除选中事件");
+            SelfTests.Equal(model.Score?.Mode, "打野", "切换英雄同步分路");
+            model.Selected = model.Players[0];
             model.Category = "全部事件";
             await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            var markers = (ItemsControl)window.FindName("DeathMarkers");
+            var presenter = (ContentPresenter)markers.ItemContainerGenerator.ContainerFromIndex(1);
+            var pin = (Button)System.Windows.Media.VisualTreeHelper.GetChild(presenter, 0);
+            pin.Command.Execute(pin.CommandParameter);
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            SelfTests.Equal(model.SelectedEvent?.Death?.Kind, "资源争夺附近", "地图按钮定位资源附近阵亡");
+            SelfTests.Equal(model.ReviewHint.Contains("20:30"), true, "回看提示跟随选中阵亡");
+            var entry = (ListBoxItem)events.ItemContainerGenerator.ContainerFromItem(model.SelectedEvent!);
+            var top = entry.TranslatePoint(new System.Windows.Point(), events).Y;
+            SelfTests.Equal(top >= -1 && top < events.ActualHeight, true, "定位后事件滚动到可见区域");
+            model.LocateDeathCommand.Execute(model.Deaths[0]);
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            SelfTests.Equal(chart.Selection, model.Deaths[0], "阵亡记录同步经济曲线");
+            SelfTests.Equal(events.SelectedItem, model.Deaths[0], "阵亡记录同步事件表");
+            SelfTests.Equal(chart.TimeAt(58 + (chart.ActualWidth - 82) / 2), 900000, "图表横轴对应对局时间");
             PlayerAnalysisTests.Snapshot(window, "match-review");
         }
         finally
@@ -236,7 +366,7 @@ internal static class MatchReviewTests
                     "DETAILS" when Mismatch => """{"json":{"gameId":1}}""",
                     "DETAILS" => """
                         {"json":{"gameId":9876543210,"participants":[{"participantId":2,"puuid":"private-puuid"},{"participantId":1,"puuid":"other"}],
-                         "frames":[{"timestamp":300000,"participantFrames":{"1":{"totalGold":2000,"xp":850},"2":{"totalGold":2300,"xp":970}},"events":[
+                         "frames":[{"timestamp":300000,"participantFrames":{"1":{"totalGold":2000,"xp":850},"2":{"totalGold":2300,"xp":970,"position":{"x":6240,"y":5120}}},"events":[
                          {"type":"SKILL_LEVEL_UP","timestamp":31000,"skillSlot":2,"participantId":2},
                          {"type":"ITEM_PURCHASED","timestamp":32000,"itemId":1056,"participantId":2},
                          {"type":"ITEM_UNDO","timestamp":33000,"beforeId":1056,"participantId":2},

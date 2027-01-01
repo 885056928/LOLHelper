@@ -44,8 +44,13 @@ public sealed partial class MatchHistoryDatabase
         }
 
         // 详细接口临时降级为本机事件或只返回部分帧时，不能覆盖已有完整快照。
+        static int LocatedSamples(MatchTimeline timeline)
+        {
+            return timeline.Frames.Sum(f => f.Players.Values.Count(p => p.X > 0 && p.Y > 0));
+        }
         if (saved is not null && (saved.Detailed && !next.Detailed || saved.Detailed == next.Detailed &&
-            (saved.Frames.Count > next.Frames.Count || saved.Events.Count > next.Events.Count || saved.Positions.Count > next.Positions.Count)))
+            (saved.Frames.Count > next.Frames.Count || saved.Events.Count > next.Events.Count || saved.Positions.Count > next.Positions.Count ||
+             LocatedSamples(saved) > LocatedSamples(next))))
         {
             return saved with { Notice = "新数据不完整，沿用本地缓存" };
         }

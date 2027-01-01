@@ -37,11 +37,11 @@ internal static class TimelineDemo
             new(583000, "CHAMPION_KILL", 7) { Victim = 2, Assists = [6, 8], X = 8850, Y = 5200 },
             new(591000, "CHAMPION_KILL", 6) { Victim = 1, Assists = [7], X = 9300, Y = 4900 },
             new(596000, "CHAMPION_KILL", 3) { Victim = 7, Assists = [5], X = 9100, Y = 5050 },
-            new(620000, "ELITE_MONSTER_KILL", 8) { Detail = "FIRE_DRAGON", Team = 200 },
+            new(620000, "ELITE_MONSTER_KILL", 8) { Detail = "FIRE_DRAGON", Team = 200, X = 9866, Y = 4414 },
             new(820000, "ITEM_PURCHASED", 1) { Item = 3118 },
             new(916000, "BUILDING_KILL", 1) { Team = 200, Lane = "MID_LANE", Detail = "TOWER_BUILDING" },
             new(1230000, "CHAMPION_KILL", 9) { Victim = 1, X = 5200, Y = 11100 },
-            new(1260000, "ELITE_MONSTER_KILL", 7) { Team = 200, Detail = "BARON_NASHOR" }
+            new(1260000, "ELITE_MONSTER_KILL", 7) { Team = 200, Detail = "BARON_NASHOR", X = 5007, Y = 10471 }
         ];
         var lanes = new[] { "MIDDLE", "JUNGLE", "UTILITY", "BOTTOM", "TOP" };
         var sample = events.Where(x => x.Time <= match.DurationSeconds * 1000);

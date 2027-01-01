@@ -31,9 +31,11 @@
               <TextBlock DockPanel.Dock="Right" Text="红方领先 −" Foreground="{StaticResource DangerBrush}" FontSize="12" />
               <TextBlock DockPanel.Dock="Right" Text="蓝方领先 +" Foreground="{StaticResource AnalysisWinBrush}" FontSize="12" Margin="12,0" />
               <TextBlock Text="双方经济差" Style="{StaticResource Section}" />
-              <TextBlock Text="悬停或选事件查看采样" Style="{StaticResource Caption}" Margin="12,0,0,0" />
+              <TextBlock Text="点击曲线定位事件" Style="{StaticResource Caption}" Margin="12,0,0,0" />
             </DockPanel>
-            <views:GoldChart Points="{Binding Gold}" Selection="{Binding SelectedItem, ElementName=EventList}" AutomationProperties.Name="蓝方总经济减红方总经济" />
+            <views:GoldChart x:Name="EconomyChart" Points="{Binding Gold}" Selection="{Binding SelectedEvent}" Events="{Binding Events}"
+                             MouseLeftButtonDown="OnChartClick" Cursor="Hand"
+                             ToolTip="点击定位最近的可见事件。红点表示阵亡，金点表示团战或转折，虚线标记选中时间，青色圆点为最近经济采样。" AutomationProperties.Name="蓝方总经济减红方总经济" />
           </DockPanel>
         </Border>
         <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12,10">
@@ -46,7 +48,8 @@
               <CheckBox Content="仅看所选英雄  " IsChecked="{Binding OnlyFocus}" Style="{StaticResource AssistantSwitch}" HorizontalAlignment="Right"
                         Margin="0,0,8,0" Height="30" ToolTip="击杀、助攻、阵亡及直接关联的事件。装备、加点、等级和视野始终只显示所选英雄。" />
             </DockPanel>
-            <ListBox x:Name="EventList" Grid.Row="1" ItemsSource="{Binding Events}" Background="Transparent" BorderThickness="0"
+            <ListBox x:Name="EventList" Grid.Row="1" ItemsSource="{Binding Events}"
+                     SelectedItem="{Binding SelectedEvent, Mode=TwoWay}" SelectionChanged="OnEventSelected" Background="Transparent" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="本局事件">
               <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
                 <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
@@ -134,6 +137,77 @@
                   </DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
+              <DockPanel Margin="0,6,0,4" ToolTip="{Binding Score.Hint}">
+                <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ScoreModes}" SelectedItem="{Binding ScoreMode}"
+                          Width="126" Height="30" AutomationProperties.Name="复盘评分模式" />
+                <TextBlock Text="{Binding ScoreTitle}" Style="{StaticResource Section}" Foreground="{StaticResource PrimaryBrush}" />
+              </DockPanel>
+              <TextBlock Text="{Binding ScoreNote}" Foreground="{StaticResource WarningBrush}">
+                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                  <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+                </Style></TextBlock.Style>
+              </TextBlock>
+              <ItemsControl ItemsSource="{Binding Score.Parts}" ToolTip="{Binding Score.Hint}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate><DataTemplate>
+                  <Border Background="{StaticResource HoverBrush}" CornerRadius="4" Padding="3,4" Margin="0,2,4,2">
+                    <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" FontSize="12" />
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding Awards}" Style="{StaticResource Caption}" Foreground="{StaticResource WarningBrush}" Margin="0,4,0,0" />
+              <TextBlock Text="{Binding FightSummary}" Style="{StaticResource Line}" Margin="0,8,0,0"
+                         ToolTip="按击杀、阵亡、助攻确认直接参战，结果只比较双方阵亡数。无记录不能排除在场。" />
+              <TextBlock Text="{Binding DeathSummary}" Style="{StaticResource Section}" Margin="0,12,0,6" />
+              <DockPanel>
+                <Grid Width="160" Height="160" DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,0,8,0"
+                      Visibility="{Binding HasMap, Converter={StaticResource Visible}}" AutomationProperties.Name="阵亡位置示意图">
+                  <Border Background="{StaticResource BackgroundBrush}" CornerRadius="8" />
+                  <Canvas Visibility="{Binding Rift, Converter={StaticResource Visible}}">
+                    <Path Data="M 6,6 L 154,154" Stroke="{StaticResource AnalysisWinBackgroundBrush}" StrokeThickness="13" />
+                    <Path Data="M 18,142 L 18,18 142,18 M 18,142 L 142,142 142,18" Stroke="{StaticResource BorderBrush}" StrokeThickness="8" StrokeLineJoin="Round" />
+                  </Canvas>
+                  <Path Data="M 18,142 L 142,18" Stroke="{StaticResource BorderBrush}" StrokeThickness="11" />
+                  <Ellipse HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="16" Height="16" Margin="10" Fill="{StaticResource AnalysisWinBrush}" />
+                  <Ellipse HorizontalAlignment="Right" VerticalAlignment="Top" Width="16" Height="16" Margin="10" Fill="{StaticResource DangerBrush}" />
+                  <ItemsControl x:Name="DeathMarkers" ItemsSource="{Binding MappedDeaths}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter">
+                      <Setter Property="Canvas.Left" Value="{Binding Death.Left}" />
+                      <Setter Property="Canvas.Top" Value="{Binding Death.Top}" />
+                    </Style></ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate><DataTemplate>
+                      <Button Command="{Binding DataContext.LocateDeathCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                              CommandParameter="{Binding}" Width="20" Height="20" Padding="0" ToolTip="{Binding Detail}"
+                              AutomationProperties.Name="{Binding Text}">
+                        <Button.Template><ControlTemplate TargetType="Button">
+                          <Border CornerRadius="10" Background="{StaticResource WarningBrush}" BorderBrush="{StaticResource BackgroundBrush}" BorderThickness="1">
+                            <TextBlock Text="{Binding Death.Number}" Foreground="{StaticResource BackgroundBrush}" HorizontalAlignment="Center" FontWeight="Bold" FontSize="11" />
+                          </Border>
+                        </ControlTemplate></Button.Template>
+                      </Button>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Canvas IsHitTestVisible="False">
+                    <Ellipse DataContext="{Binding SelectedEvent.Death}" Canvas.Left="{Binding Left}" Canvas.Top="{Binding Top}"
+                             Width="26" Height="26" Margin="-3" Stroke="{StaticResource PrimaryBrush}" StrokeThickness="2"
+                             Visibility="{Binding Mapped, Converter={StaticResource Visible}, FallbackValue=Collapsed}" />
+                  </Canvas>
+                </Grid>
+                <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Top">
+                  <ItemsControl ItemsSource="{Binding Deaths}">
+                  <ItemsControl.ItemTemplate><DataTemplate>
+                    <Button Command="{Binding DataContext.LocateDeathCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="{Binding}" Padding="4,5" Margin="0,0,0,4" ToolTip="{Binding Detail}" HorizontalContentAlignment="Left">
+                      <StackPanel>
+                        <TextBlock FontSize="12" Foreground="{StaticResource WarningBrush}"><Run Text="#" /><Run Text="{Binding Death.Number, Mode=OneWay}" />　<Run Text="{Binding Stamp, Mode=OneWay}" /></TextBlock>
+                        <TextBlock Text="{Binding Death.Kind}" FontSize="12" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
               <TextBlock Text="回看提示" Style="{StaticResource Section}" Margin="0,6" />
               <TextBlock Text="{Binding ReviewHint}" Style="{StaticResource Line}" Foreground="{StaticResource WarningBrush}" />
               <TextBlock Text="复盘依据" Style="{StaticResource Section}" Margin="0,14,0,4" />
