@@ -60,6 +60,8 @@ internal static class SettingsTests
             SelfTests.Equal(preferences.Notes.Single().Note.Label, "好友", "按备注文字检索");
             preferences.Endpoint = "https://example.invalid/v1";
             preferences.Model = "local-model";
+            preferences.Tags.Form = false;
+            SelfTests.Equal(main.Preferences.Tags.Form, true, "标签草稿不影响当前规则");
             preferences.Rift[0].Value = 45;
             preferences.Aram[0].Value = 67;
             await preferences.SaveAsync();
@@ -76,6 +78,7 @@ internal static class SettingsTests
             await preferences.ExportAsync(path);
             var backup = await SettingsBackup.ReadAsync(path, owner.Puuid, default);
             SelfTests.Equal(backup.Notes.Count, 2, "筛选不截断备份");
+            SelfTests.Equal(!restored.Preferences.Tags.Form && !backup.Settings.Tags.Form, true, "标签规则持久化与导出");
             var json = await File.ReadAllTextAsync(path);
             SelfTests.Equal(json.Contains("ApiKey") || json.Contains("其他账号") || json.Contains("GameVersion"), false, "备份内容白名单");
             await database.SaveNoteAsync(owner.Puuid, "ally", new PlayerNote("配合良好", "本机更新"), default);
@@ -86,6 +89,11 @@ internal static class SettingsTests
             preferences.Search = "";
             SelfTests.Equal(preferences.Notes.Count == 2 && preferences.Notes.Any(x => x.Note.Text == "本机更新"), true, "导入保留同名本机备注");
             await RejectAsync(path, "other");
+            var legacy = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+            legacy["Settings"]!.AsObject().Remove("Tags");
+            await File.WriteAllTextAsync(path, legacy.ToJsonString());
+            var previous = await SettingsBackup.ReadAsync(path, owner.Puuid, default);
+            SelfTests.Equal(previous.Settings.Tags, new PlayerTagRules(), "旧版备份缺少标签配置时使用默认值");
             await File.WriteAllTextAsync(path, JsonSerializer.Serialize(backup with { Version = 999 }));
             await RejectAsync(path, owner.Puuid);
             await File.WriteAllTextAsync(path, JsonSerializer.Serialize(backup with

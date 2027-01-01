@@ -126,7 +126,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(DetailsHint));
     }
 
-    private static bool MatchesHistoryTerm(MatchRecord match, string term)
+    internal static bool MatchesHistoryTerm(MatchRecord match, string term)
     {
         // 与资料库使用相同的分类查找，空装备槽不参与数字检索。
         if (int.TryParse(term, out var id))

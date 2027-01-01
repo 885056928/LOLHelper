@@ -85,7 +85,7 @@ internal sealed class PersonalStatsViewModel : ObservableObject
     private const int RollingWindow = 10;
     private static readonly TimeSpan Beijing = TimeSpan.FromHours(8);
     private static readonly string[] Days = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-    private static readonly (string Code, string Name)[] Lanes =
+    internal static readonly (string Code, string Name)[] Lanes =
         [("TOP", "上路"), ("JUNGLE", "打野"), ("MIDDLE", "中路"), ("BOTTOM", "下路"), ("UTILITY", "辅助")];
 
     public string Title { get; }

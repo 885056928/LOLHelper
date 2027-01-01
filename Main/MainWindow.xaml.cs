@@ -56,11 +56,22 @@ public partial class MainWindow : Window
     private void OnPersonalStats(object sender, RoutedEventArgs e)
     {
         var dialog = new Views.PersonalStatsWindow(_viewModel.CreatePersonalStats()) { Owner = this };
-        _viewModel.HistoryAccountChanging += dialog.OnAccountChanging;
+        ShowHistoryDialog(dialog, dialog.OnAccountChanging, () => dialog.SelectedGameId);
+    }
+
+    private void OnAdvancedHistory(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Views.AdvancedHistoryWindow(_viewModel.CreateAdvancedHistory()) { Owner = this };
+        ShowHistoryDialog(dialog, dialog.OnAccountChanging, () => dialog.SelectedGameId);
+    }
+
+    private void ShowHistoryDialog(Window dialog, EventHandler onAccountChanging, Func<long?> selectedGameId)
+    {
+        _viewModel.HistoryAccountChanging += onAccountChanging;
         try
         {
             // 窗口打开期间，战报可能补齐了同局摘要。按编号定位最新对象，复用原有翻页和筛选重置逻辑。
-            if (dialog.ShowDialog() == true && dialog.SelectedGameId is long id &&
+            if (dialog.ShowDialog() == true && selectedGameId() is long id &&
                 _viewModel.PersonalMatches.FirstOrDefault(m => m.GameId == id) is { } current)
             {
                 _viewModel.OpenRecentMatchCommand.Execute(current);
@@ -68,7 +79,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _viewModel.HistoryAccountChanging -= dialog.OnAccountChanging;
+            _viewModel.HistoryAccountChanging -= onAccountChanging;
         }
     }
 

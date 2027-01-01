@@ -512,6 +512,7 @@ public sealed partial class MainViewModel : ObservableObject
                 foreach (var member in roster)
                 {
                     var row = new PlayerRowViewModel(member) { Champion = _api.ChampionName(member.ChampionId) };
+                    row.ApplyTagRules(_preferences.Tags);
                     (member.Team == "对手" || member.Team == "红方" ? Enemies : Allies).Add(row);
                 }
                 SelectedPlayer = Allies.FirstOrDefault() ?? Enemies.FirstOrDefault();

@@ -44,6 +44,10 @@ public sealed partial class MainViewModel
         AutoHonorEnabled = settings.AutoHonor;
         AutoStartEnabled = settings.AutoStart;
         AugmentOverlayEnabled = settings.Overlay;
+        foreach (var row in Allies.Concat(Enemies))
+        {
+            row.ApplyTagRules(settings.Tags);
+        }
     }
 
     internal SettingsViewModel CreateSettings()

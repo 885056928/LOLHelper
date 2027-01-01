@@ -31,6 +31,7 @@ internal sealed class SettingsViewModel : ObservableObject
     private string _endpoint = "";
     private string _model = "";
 
+    public PlayerTagRules Tags { get; private set; } = new();
     public bool CanSave => _database is not null;
     public bool CanExport => _data is not null;
     public string Account { get; }
@@ -86,6 +87,9 @@ internal sealed class SettingsViewModel : ObservableObject
         Overlay = settings.Overlay;
         Endpoint = settings.Endpoint;
         Model = settings.Model;
+        // 草稿独立于已应用的规则，关闭窗口不改变卡片。
+        Tags = settings.Tags with { };
+        OnPropertyChanged(nameof(Tags));
         SetWeights(settings);
     }
 
@@ -112,7 +116,10 @@ internal sealed class SettingsViewModel : ObservableObject
     private AssistantSettings Draft()
     {
         var settings = new AssistantSettings(AutoAccept, AutoHonor, AutoStart, Overlay,
-            Rift.Select(w => w.Value).ToArray(), Aram.Select(w => w.Value).ToArray(), Endpoint.Trim(), Model.Trim());
+            Rift.Select(w => w.Value).ToArray(), Aram.Select(w => w.Value).ToArray(), Endpoint.Trim(), Model.Trim())
+        {
+            Tags = Tags with { }
+        };
         settings.Validate();
         return settings;
     }

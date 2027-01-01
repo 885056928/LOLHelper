@@ -5,7 +5,7 @@ namespace Main.ViewModels;
 
 public sealed class ScoreWeight : ObservableObject
 {
-    internal ScoreWeight(string name, int value, Action changed, params Func<MatchPlayer, double?>[] metrics)
+    internal ScoreWeight(string name, int value, Action? changed, params Func<MatchPlayer, double?>[] metrics)
     {
         Name = name;
         _value = value;
@@ -14,7 +14,7 @@ public sealed class ScoreWeight : ObservableObject
     }
 
     #region 属性
-    private readonly Action _changed;
+    private readonly Action? _changed;
     private int _value;
     internal IReadOnlyList<Func<MatchPlayer, double?>> Metrics { get; }
     public string Name { get; }
@@ -25,7 +25,7 @@ public sealed class ScoreWeight : ObservableObject
         {
             if (Set(ref _value, Math.Clamp(value, 0, 100)))
             {
-                _changed();
+                _changed?.Invoke();
             }
         }
     }
@@ -73,24 +73,46 @@ public sealed partial class MatchStatsViewModel
     {
         // 两套权重分别保存，不改写历史终局数据。
         var values = IsAram ? settings.AramWeights : settings.RiftWeights;
-        Weights =
-        [
-            new ScoreWeight("参团", values[0], CalculateScores, p => p.HasKills && p.HasAssists ? (double)p.Record.Kills + p.Record.Assists : null),
-            new ScoreWeight("输出", values[1], CalculateScores, p => p.DamageToChampions),
-            new ScoreWeight("生存", values[2], CalculateScores, p => p.HasDeaths ? -p.Record.Deaths : null),
-            new ScoreWeight("承伤", values[3], CalculateScores, p => p.DamageTaken),
-            new ScoreWeight("经济", values[4], CalculateScores, p => p.GoldEarned),
-            new ScoreWeight("支援", values[5], CalculateScores, p => p.CrowdControlSeconds, p => p.VisionScore, p => p.AllyShielding),
-            new ScoreWeight("推塔", values[6], CalculateScores, p => p.TurretDamage)
-        ];
+        Weights = CreateWeights(values, CalculateScores);
         OnPropertyChanged(nameof(Weights));
         CalculateScores();
+    }
+
+    private static ScoreWeight[] CreateWeights(int[] values, Action? changed = null)
+    {
+        return
+        [
+            new ScoreWeight("参团", values[0], changed, p => p.HasKills && p.HasAssists ? (double)p.Record.Kills + p.Record.Assists : null),
+            new ScoreWeight("输出", values[1], changed, p => p.DamageToChampions),
+            new ScoreWeight("生存", values[2], changed, p => p.HasDeaths ? -p.Record.Deaths : null),
+            new ScoreWeight("承伤", values[3], changed, p => p.DamageTaken),
+            new ScoreWeight("经济", values[4], changed, p => p.GoldEarned),
+            new ScoreWeight("支援", values[5], changed, p => p.CrowdControlSeconds, p => p.VisionScore, p => p.AllyShielding),
+            new ScoreWeight("推塔", values[6], changed, p => p.TurretDamage)
+        ];
     }
 
     private void CalculateScores()
     {
         _scores.Clear();
-        var teams = _details.Teams;
+        ScoreTeams(_details.Teams, Weights, _scores);
+        UpdateChart();
+    }
+
+    // 历史查询按当前保存的权重重算，与战报共用并列、缺项及胜负判定。
+    internal static string PersonalAward(IReadOnlyList<MatchPlayer> players, AssistantSettings settings)
+    {
+        var self = players.Single(p => p.IsSelf);
+        var teams = players.GroupBy(p => p.TeamId).Select(g => new MatchTeamViewModel(g.ToArray())).ToArray();
+        var values = self.Record.QueueId is 450 or 2400 ? settings.AramWeights : settings.RiftWeights;
+        var scores = new Dictionary<MatchPlayer, PlayerScore>(ReferenceEqualityComparer.Instance);
+        ScoreTeams(teams, CreateWeights(values), scores);
+        return scores.GetValueOrDefault(self)?.Award ?? "";
+    }
+
+    private static void ScoreTeams(IReadOnlyList<MatchTeamViewModel> teams, IReadOnlyList<ScoreWeight> weights,
+        Dictionary<MatchPlayer, PlayerScore> scoresByPlayer)
+    {
         var canAward = teams.Count == 2 && teams.All(x => x.Players.All(p => p.TeamId > 0)) &&
             teams[0].Players.Count == teams[1].Players.Count && teams.Any(x => x.Win == true) && teams.Any(x => x.Win == false);
         foreach (var team in teams)
@@ -101,7 +123,7 @@ public sealed partial class MatchStatsViewModel
                 continue;
             }
             var components = new List<(ScoreWeight Weight, double[] Values)>();
-            foreach (var weight in Weights.Where(x => x.Value > 0))
+            foreach (var weight in weights.Where(x => x.Value > 0))
             {
                 // 同一分项内先分别标准化不同单位的指标，防止护盾数值淹没视野和控制。
                 var columns = weight.Metrics.Select(metric => Standardize(players.Select(metric).ToArray())).OfType<double[]>().ToArray();
@@ -130,10 +152,9 @@ public sealed partial class MatchStatsViewModel
                 var lines = components.Select(x =>
                     $"{x.Weight.Name}  {100d * x.Weight.Value / total:0.#}%    {20 * x.Values[i] * x.Weight.Value / total:+0.0;-0.0;0.0} 分");
                 var hint = "队内基准 50 分 · 有效权重与加减分\n" + string.Join("\n", lines);
-                _scores[players[i]] = new PlayerScore(scores[i], award, hint);
+                scoresByPlayer[players[i]] = new PlayerScore(scores[i], award, hint);
             }
         }
-        UpdateChart();
     }
 
     private static double[]? Standardize(double?[] values)

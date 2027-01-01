@@ -1,11 +1,13 @@
 # 界面行为约定
 
-视觉主题见 [DESIGN.md](DESIGN.md)。本程序是中文原生 WPF 工具，不包含浏览器、CRUD、下拉菜单或日期输入。
+视觉主题见 [DESIGN.md](DESIGN.md)。本程序是中文原生 WPF 工具。高级查询使用主题下拉框和北京时间日期输入。
 
 | 能力 | 统一实现 | 行为与验证 |
 | --- | --- | --- |
 | 游戏内强化评级 | MainViewModel.AugmentOverlay / AugmentOverlaySession / AugmentOcrWorker / AugmentCardMatcher / AugmentOverlayWindow | 默认开启，2400且游戏/重连时才具备资格；仅前台游戏窗口截图，辅助进程前后复核句柄/进程/坐标/DPI，画面仅本机内存。三个同排标题完整识别后显示对应全局榜T0/T1，长名称优先于重叠子串，缺梯队显示未知；首次须完整三卡，额外悬停标题按行/等距/同高筛选，原卡槽按位置匹配，歧义显示…；已有三槽且至少两槽有实时标题时仅变化槽待识别，其余保持，少于两槽清空；版本不符暂停。覆盖层无标题栏、不激活、原生命中穿透；切屏事件复核当前窗口后隐藏并清卡槽，同窗口的迟到事件不隐藏有效标签；标签集合/对象/容器复用，轻微抖动不刷新；关闭开关/阶段变化取消识别，退出等待释放进程。快速重开解除暂停，底部状态保留错误和完整悬停；单卡实图与三卡合成图OCR、匹配/绑定/取消/原生样式自检，真实对局与混合DPI尚待实测 |
 | 海克斯选人排行 | LcuClient.GetMayhemSelectionAsync/GetMayhemRankingsAsync / MayhemRankingsViewModel / MayhemRankingsWindow / ClientSidePlacement | 仅2400和ChampSelect展示，由本人cellId读取当前英雄；未选显示全局榜，已选保持窗口并将当前英雄置顶；该英雄真实强化推荐在其他之前，组内保留全局名次/梯队。更换英雄清旧推荐、搜索和页码，取消等待旧读取，错英雄/版本或失败不冒充推荐；英雄独立24小时缓存。退出或断连关闭。共享原阶段监控，无新定时器，独立受控读取不阻塞战绩或自动操作；取消等待完成再释放连接。每日缓存、游戏补丁变化重新检查、手动重试，版本差异与失败旧榜明确说明。客户端左侧定位、最小化隐藏恢复重现、左缘空间不足贴工作区，用户本轮关闭不重弹。列表每页10项，类别切换/搜索重置页码，边界禁用，清除回焦点；真实HTTP/缓存/任务/窗口与窄窗自检，混合DPI多屏仍需实际验证 |
+| 高级查询 | AdvancedHistoryWindow / AdvancedHistoryViewModel / HistoryCriteria | 战绩页顶部打开。按当前账号的本地战绩独立筛选与统计，按 PUUID 区分同名玩家，分别列出本人同队和对阵胜率。仅用缓存阵容，提示有效样本。换号关闭窗口，点击查看按对局编号跨页定位。 |
+| 自动玩家标签 | PlayerRowViewModel / SettingsWindow | 六组规则独立开关，保存后重新计算。悬停查看样本，不对匿名玩家生成标签，不写入手工备注。 |
 | 个人数据分析 | PersonalStatsWindow / PersonalStatsViewModel / MatchHistoryDatabase.PersonalStats | 概览和战绩页均有入口。只读当前账号本地快照，筛选后按场次截取。胜率、分路、参团和分队列胜点标明样本，缺失胜点处断线。点击趋势图按编号定位战绩，切换账号关闭窗口。 |
 | 概览 | OpenRecentMatchCommand / OpenCategoryCommand | 近 15 局胜负与最近 5 局记录可直接定位到对应页和场次。断开连接后可定位本地记录，停止读取时不启动详情请求。无记录时可直接查阅四类离线资料，进入分类时清除上次搜索 |
 | 导航 | MainViewModel.NavigateCommand | 个人概览、战绩、图标资料保持主窗口页面；“对局分析”在选人、加载及游戏中打开或激活独立窗口 |

@@ -124,6 +124,7 @@ public sealed partial class MainViewModel
             if (row.Notebook is { } book)
             {
                 book.Apply(data.Notes.GetValueOrDefault(id, PlayerNote.Empty), data.Between(book.Owner, id));
+                row.RefreshTags();
             }
             row.PairLabel = "";
             row.PairHint = "";

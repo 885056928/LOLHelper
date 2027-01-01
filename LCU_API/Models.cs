@@ -97,7 +97,10 @@ public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int Cham
 }
 
 public sealed record RosterMember(string Team, int Slot, long SummonerId, string Puuid, string Name,
-    int ChampionId, bool IsAnonymous);
+    int ChampionId, bool IsAnonymous)
+{
+    public string AssignedPosition { get; init; } = "";
+}
 
 public sealed record MatchPlayer(string Team, int TeamId, string Name, bool IsSelf, MatchRecord Record,
     int? DamageToChampions, int? GoldEarned)

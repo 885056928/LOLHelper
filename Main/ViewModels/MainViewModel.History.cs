@@ -6,6 +6,11 @@ namespace Main.ViewModels;
 public sealed partial class MainViewModel
 {
     #region 方法
+    internal AdvancedHistoryViewModel CreateAdvancedHistory()
+    {
+        return new AdvancedHistoryViewModel(PersonalMatches, _historyOwner, _demo ? null : _historyDatabase, Preferences, _demo);
+    }
+
     internal PersonalStatsViewModel CreatePersonalStats()
     {
         // 分析使用打开时的完整列表，不受战绩页搜索和当前页码影响。

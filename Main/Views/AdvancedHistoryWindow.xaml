@@ -1,0 +1,205 @@
+<Window x:Class="Main.Views.AdvancedHistoryWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:Main.Views"
+        Style="{StaticResource {x:Type Window}}" Title="{Binding Title}" Width="1120" Height="790"
+        MinWidth="960" MinHeight="620" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource HistoryFilterBox}">
+      <Setter Property="Height" Value="31" />
+      <Setter Property="Margin" Value="0,0,5,5" />
+    </Style>
+    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Height" Value="31" />
+      <Setter Property="Margin" Value="0,0,5,5" />
+      <Setter Property="Padding" Value="7,2" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="Margin" Value="0,6,0,5" />
+    </Style>
+    <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style TargetType="ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+      <Setter Property="ItemContainerStyle">
+        <Setter.Value>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                  <Border x:Name="Row" CornerRadius="5" Background="Transparent" Padding="5,4">
+                    <ContentPresenter />
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource HoverBrush}" /></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="16">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="332" /><ColumnDefinition /></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="1.15*" /><RowDefinition /></Grid.RowDefinitions>
+    <DockPanel Grid.ColumnSpan="2" Margin="0,0,0,12">
+      <Button Content="关闭" DockPanel.Dock="Right" IsCancel="True" Padding="16,5" />
+      <TextBlock Text="{Binding Title}" FontSize="19" FontWeight="SemiBold" />
+      <TextBlock Text="仅查询本地战绩 · 阵容与评分需要已缓存的详情" Style="{StaticResource Caption}" Margin="16,0" />
+      <TextBlock Text="{Binding Status}" Foreground="{StaticResource WarningBrush}" FontSize="12" />
+    </DockPanel>
+    <Border Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource Panel}" Padding="14,12,9,12">
+      <DockPanel>
+        <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,9,0,0">
+          <Button Content="重置" Command="{Binding ResetCommand}" Padding="8,6" Margin="0,0,5,0" />
+          <Button Content="查询" IsDefault="True" Command="{Binding ApplyCommand}" Foreground="{StaticResource PrimaryBrush}" Padding="8,6" Margin="0,0,5,0" />
+        </UniformGrid>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" FontSize="13" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel DataContext="{Binding Criteria}">
+            <UniformGrid Columns="2">
+              <ComboBox ItemsSource="{Binding DataContext.Modes, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Mode}" />
+              <ComboBox ItemsSource="{Binding DataContext.Results, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Result}" />
+              <ComboBox ItemsSource="{Binding DataContext.Lanes, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Lane}" />
+              <ComboBox ItemsSource="{Binding DataContext.Awards, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Award}" ToolTip="按已保存的评分权重计算本地 MVP / SVP" />
+            </UniformGrid>
+            <TextBlock Text="本人英雄 / 装备 / 强化 · 多项用空格分隔" Style="{StaticResource Label}" />
+            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="本人英雄、装备或强化" />
+            <TextBlock Text="起止日期 · 北京时间 yyyy-MM-dd" Style="{StaticResource Label}" />
+            <UniformGrid Columns="2">
+              <TextBox Text="{Binding Start, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="开始日期" />
+              <TextBox Text="{Binding End, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="结束日期" />
+            </UniformGrid>
+            <UniformGrid Columns="2">
+              <TextBlock Text="队友英雄（不含本人）" Style="{StaticResource Label}" />
+              <TextBlock Text="对手英雄" Style="{StaticResource Label}" />
+            </UniformGrid>
+            <UniformGrid Columns="2" ToolTip="输入英雄名或 ID，多个英雄用空格分隔，须全部出场">
+              <TextBox Text="{Binding AllyHeroes, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="队友英雄" />
+              <TextBox Text="{Binding EnemyHeroes, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="对手英雄" />
+            </UniformGrid>
+            <UniformGrid Columns="2">
+              <TextBlock Text="同队玩家" Style="{StaticResource Label}" />
+              <TextBlock Text="对阵玩家" Style="{StaticResource Label}" />
+            </UniformGrid>
+            <UniformGrid Columns="2">
+              <TextBox Text="{Binding Ally, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="同队玩家" />
+              <TextBox Text="{Binding Enemy, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="对阵玩家" />
+            </UniformGrid>
+            <TextBlock Text="输入名称或 =PUUID，也可点右侧查同队 / 查对阵" Style="{StaticResource Caption}" />
+            <TextBlock Text="数值范围 · 含上下限，留空不限" Style="{StaticResource Label}" />
+            <ItemsControl ItemsSource="{Binding Ranges}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="85" /><ColumnDefinition /><ColumnDefinition Width="18" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource Cell}" Margin="0,0,0,5" />
+                    <TextBox Grid.Column="1" Text="{Binding Minimum, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Label, StringFormat={}{0}下限}" />
+                    <TextBlock Grid.Column="2" Text="–" Style="{StaticResource Caption}" Margin="0,0,0,5" />
+                    <TextBox Grid.Column="3" Text="{Binding Maximum, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Label, StringFormat={}{0}上限}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Panel}" Margin="12,0,0,10" Padding="14,12">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" FontWeight="SemiBold" FontSize="16" Foreground="{StaticResource PrimaryBrush}" />
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Coverage}" Style="{StaticResource Caption}" Margin="0,6,0,10" />
+        <Grid>
+          <TextBlock Text="{Binding EmptyGames}" Style="{StaticResource Caption}" HorizontalAlignment="Center" />
+          <ListBox ItemsSource="{Binding Games}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel>
+                  <Button Content="查看" DockPanel.Dock="Right" Padding="10,4" FontSize="12" Click="OnMatchClick" ToolTip="返回战绩页并定位此局" />
+                  <Viewbox Width="30" Height="30" Margin="0,0,8,0"><views:GameIcon IconId="{Binding ChampionId}" Category="champions" /></Viewbox>
+                  <TextBlock Text="{Binding Result}" Width="36">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Win}" Value="True"><Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" /></DataTrigger>
+                          <DataTrigger Binding="{Binding Win}" Value="False"><Setter Property="Foreground" Value="{StaticResource DangerBrush}" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding StartedAtText}" Width="97" Style="{StaticResource Cell}" Foreground="{StaticResource MutedBrush}" />
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding PointsText}" Width="56" Style="{StaticResource Cell}" />
+                  <TextBlock DockPanel.Dock="Right" Width="55">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                        <Setter Property="Text" Value="{Binding DurationText}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding DurationSeconds}" Value="0"><Setter Property="Text" Value="—" /></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <TextBlock DockPanel.Dock="Right" Width="87">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                        <Setter Property="Text" Value="—" />
+                        <Style.Triggers>
+                          <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                              <Condition Binding="{Binding HasKills}" Value="True" />
+                              <Condition Binding="{Binding HasDeaths}" Value="True" />
+                              <Condition Binding="{Binding HasAssists}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Text" Value="{Binding Kda}" />
+                          </MultiDataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{Binding ChampionName}" ToolTip="{Binding ChampionName}" Style="{StaticResource Cell}" />
+                    <TextBlock Text="{Binding Mode}" ToolTip="{Binding Mode}" Style="{StaticResource Cell}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Panel}" Margin="12,0,0,0" Padding="14,12">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top">
+          <TextBox DockPanel.Dock="Right" Text="{Binding PlayerSearch, UpdateSourceTrigger=PropertyChanged}" Width="180" Margin="0" AutomationProperties.Name="搜索历史玩家" />
+          <TextBlock DockPanel.Dock="Right" Text="搜索名称 / PUUID" Style="{StaticResource Caption}" Margin="0,0,8,0" />
+          <TextBlock Text="{Binding Players.Count, StringFormat=历史玩家 · {0} 人}" FontSize="16" FontWeight="SemiBold" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="仅统计命中对局中本人的胜率。悬停看胜负与别名，点击右侧按钮按账号筛选。" Style="{StaticResource Caption}" Margin="0,6,0,8" />
+        <Grid>
+          <TextBlock Text="{Binding EmptyPlayers}" Style="{StaticResource Caption}" HorizontalAlignment="Center" />
+          <ListBox ItemsSource="{Binding Players}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <DockPanel ToolTip="{Binding Hint}">
+                  <Button DockPanel.Dock="Right" Command="{Binding DataContext.SelectEnemyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" IsEnabled="{Binding HasEnemies}" Content="查对阵" Padding="9,4" FontSize="12" />
+                  <Button DockPanel.Dock="Right" Command="{Binding DataContext.SelectAllyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" IsEnabled="{Binding HasAllies}" Content="查同队" Padding="9,4" FontSize="12" Margin="0,0,6,0" />
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Against, StringFormat=对阵  {0}}" Width="136" Style="{StaticResource Cell}" />
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding Together, StringFormat=同队  {0}}" Width="136" Style="{StaticResource Cell}" />
+                  <TextBlock Text="{Binding Name}" Style="{StaticResource Cell}" Foreground="{StaticResource PrimaryBrush}" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

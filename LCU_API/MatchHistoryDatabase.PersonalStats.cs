@@ -2,13 +2,23 @@ using System.Text.Json;
 
 namespace LCU_API;
 
-public sealed record PersonalPerformance(MatchRecord Record, double? Participation);
+public sealed record PersonalPerformance(MatchRecord Record, double? Participation)
+{
+    public IReadOnlyList<MatchPlayer> Participants { get; init; } = [];
+}
 
 public sealed partial class MatchHistoryDatabase
 {
     /// <summary>一次读取当前账号已缓存的本人详情和分路，不请求客户端或反序列化整局时间线。</summary>
     public Task<IReadOnlyDictionary<long, PersonalPerformance>?> ReadPersonalPerformanceAsync(
         PlayerProfile owner, IReadOnlyList<MatchRecord> history, CancellationToken token)
+    {
+        return ReadPersonalPerformanceAsync(owner, history, token, includeParticipants: false);
+    }
+
+    /// <summary>高级查询可同时读取该账号已核验的对局阵容，避免逐局访问数据库。</summary>
+    public Task<IReadOnlyDictionary<long, PersonalPerformance>?> ReadPersonalPerformanceAsync(
+        PlayerProfile owner, IReadOnlyList<MatchRecord> history, CancellationToken token, bool includeParticipants)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(owner.Puuid);
         return AccessAsync<IReadOnlyDictionary<long, PersonalPerformance>?>(connection =>
@@ -93,7 +103,11 @@ public sealed partial class MatchHistoryDatabase
                     HasKills = self.HasKills, HasAssists = self.HasAssists, HasDeaths = self.HasDeaths,
                     HasCreepScore = self.HasCreepScore
                 };
-                result.Add(gameId, new PersonalPerformance(original.CompleteFrom(enriched), participation));
+                // 高级查询才保留阵容快照，普通数据分析仍逐局释放明细。
+                result.Add(gameId, new PersonalPerformance(original.CompleteFrom(enriched), participation)
+                {
+                    Participants = includeParticipants ? players.ToArray() : []
+                });
             }
         }, null, token);
     }

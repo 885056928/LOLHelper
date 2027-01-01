@@ -32,6 +32,22 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
     #endregion
 
     #region 方法
+    internal static MatchDetails CreateDemoDetails(MatchRecord match, PlayerProfile? self)
+    {
+        // 演示全员详情单独生成，并明确标注；不会补进真实接口缺失的字段。
+        return new MatchDetails(match.GameId, Enumerable.Range(0, 10).Select(i =>
+            new MatchPlayer(i < 5 ? "队友" : "对手", i < 5 ? 100 : 200, i == 0 ? self?.Name ?? "演示玩家1#演示" : $"演示玩家{i + 1}#演示", i == 0,
+                // 本人的演示配置必须与左侧所选战绩一致，不能显示相反胜负或另一份 KDA。
+                i == 0 ? match : match with { ChampionId = new[] { 103, 64, 89, 145, 516 }[i % 5], Kills = 4 + i,
+                    Deaths = 2 + i % 4, Assists = 8 + i, Win = i < 5 ? match.Win : match.Win is { } win ? !win : null },
+                12500 + (i * 7 % 10) * 1800, 11000 + (i * 3 % 10) * 650)
+            {
+                ParticipantId = i + 1, Puuid = "demo-" + i, DamageTaken = 8000 + (i * 9 % 10) * 3000,
+                TotalHeal = i * 870, AllyShielding = i % 3 * 540, VisionScore = 10 + i * 3,
+                TurretDamage = i * 320, CrowdControlSeconds = 5 + i * 3
+            }).ToArray());
+    }
+
     public async Task LoadAsync(CancellationToken token)
     {
         IsLoading = true;
@@ -40,18 +56,7 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
             MatchDetails details;
             if (demo)
             {
-                // 演示全员详情单独生成，并明确标注；不会补进真实接口缺失的字段。
-                details = new MatchDetails(match.GameId, Enumerable.Range(0, 10).Select(i =>
-                    new MatchPlayer(i < 5 ? "队友" : "对手", i < 5 ? 100 : 200, i == 0 ? self?.Name ?? "演示玩家1#演示" : $"演示玩家{i + 1}#演示", i == 0,
-                        // 本人的演示配置必须与左侧所选战绩一致，不能显示相反胜负或另一份 KDA。
-                        i == 0 ? match : match with { ChampionId = new[] { 103, 64, 89, 145, 516 }[i % 5], Kills = 4 + i,
-                            Deaths = 2 + i % 4, Assists = 8 + i, Win = i < 5 ? match.Win : match.Win is { } win ? !win : null },
-                        12500 + (i * 7 % 10) * 1800, 11000 + (i * 3 % 10) * 650)
-                    {
-                        ParticipantId = i + 1, Puuid = "demo-" + i, DamageTaken = 8000 + (i * 9 % 10) * 3000,
-                        TotalHeal = i * 870, AllyShielding = i % 3 * 540, VisionScore = 10 + i * 3,
-                        TurretDamage = i * 320, CrowdControlSeconds = 5 + i * 3
-                    }).ToArray());
+                details = CreateDemoDetails(match, self);
             }
             else
             {

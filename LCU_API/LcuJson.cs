@@ -164,7 +164,10 @@ public static class LcuJson
                 hidden |= id == 0 && string.IsNullOrWhiteSpace(puuid);
                 result.Add(new RosterMember(team, selecting ? (int)Number(member, "cellId") : slot,
                     hidden ? 0 : id, hidden ? "" : puuid, hidden ? "身份未公开" : name,
-                    (int)Number(member, "championId"), hidden));
+                    (int)Number(member, "championId"), hidden)
+                {
+                    AssignedPosition = hidden ? "" : Text(member, "assignedPosition").ToUpperInvariant()
+                });
                 slot++;
             }
         }

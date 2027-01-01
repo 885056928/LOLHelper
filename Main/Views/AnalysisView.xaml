@@ -32,7 +32,12 @@
           </Button>
           <TextBlock Grid.Row="1" Text="{Binding RankText}" Foreground="{StaticResource PrimaryBrush}" Style="{StaticResource CardCaption}" ToolTip="{Binding RankHint}" />
           <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock FontSize="11"><Run Text="胜率 " Foreground="{StaticResource MutedBrush}" /><Run Text="{Binding WinRateText, Mode=OneWay}" FontWeight="Bold" /><Run Text="{Binding Matches.Count, Mode=OneWay, StringFormat= ({0})}" Foreground="{StaticResource MutedBrush}" /></TextBlock><TextBlock Grid.Column="1" FontSize="11" FontFamily="Consolas"><Run Text="KDA " Foreground="{StaticResource MutedBrush}" /><Run Text="{Binding KdaText, Mode=OneWay}" FontWeight="Bold" /></TextBlock></Grid>
-          <DockPanel Grid.Row="3"><TextBlock Text="{Binding RecentTag}" Style="{StaticResource CardCaption}" ToolTip="全部模式最近15局，使用当前英雄至少5次时标为常用" /><Border Background="{StaticResource SurfaceBrush}" Padding="4,0" Margin="4,1,0,1" HorizontalAlignment="Right" Visibility="{Binding HasStreak, Converter={StaticResource BoolVisibility}}"><TextBlock Text="{Binding StreakText}" FontSize="10" Foreground="{StaticResource WarningBrush}" /></Border></DockPanel>
+          <DockPanel Grid.Row="3" ToolTip="{Binding TagHint}" Background="Transparent">
+            <Border DockPanel.Dock="Right" Background="{StaticResource SurfaceBrush}" Padding="4,0" Margin="4,1,0,1" Visibility="{Binding HasStreak, Converter={StaticResource BoolVisibility}}">
+              <TextBlock Text="{Binding StreakText}" FontSize="10" Foreground="{StaticResource WarningBrush}" />
+            </Border>
+            <TextBlock Text="{Binding RecentTag}" Style="{StaticResource CardCaption}" />
+          </DockPanel>
           <Viewbox Grid.Row="4" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,2,0,3"><ItemsControl ItemsSource="{Binding HistoryChampionIds}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><views:GameIcon IconId="{Binding}" Width="15" Height="15" Margin="0,0,1,0" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Viewbox>
           <Grid Grid.Row="5" Margin="0,0,0,3">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

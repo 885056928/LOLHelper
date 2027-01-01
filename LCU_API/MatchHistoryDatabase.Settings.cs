@@ -3,10 +3,23 @@ using System.Text.Json.Serialization;
 
 namespace LCU_API;
 
+/// <summary>历史设置缺少此项时，沿用既有连胜与常用英雄提示，并启用新规则。</summary>
+public sealed record PlayerTagRules
+{
+    public bool Streak { get; set; } = true;
+    public bool Form { get; set; } = true;
+    public bool Champion { get; set; } = true;
+    public bool Mode { get; set; } = true;
+    public bool Position { get; set; } = true;
+    public bool Encounters { get; set; } = true;
+}
+
 /// <summary>本机共享的偏好白名单，凭据、战绩和 AI 内容不进入配置或备份。</summary>
 public sealed record AssistantSettings(bool AutoAccept, bool AutoHonor, bool AutoStart, bool Overlay,
     int[] RiftWeights, int[] AramWeights, string Endpoint, string Model)
 {
+    public PlayerTagRules Tags { get; init; } = new();
+
     public static AssistantSettings Defaults => new(true, true, false, true,
         [25, 25, 15, 5, 10, 10, 10], [25, 30, 15, 10, 5, 10, 5], "", "");
 
@@ -19,6 +32,10 @@ public sealed record AssistantSettings(bool AutoAccept, bool AutoHonor, bool Aut
 
     public void Validate()
     {
+        if (Tags is null)
+        {
+            throw new JsonException("玩家标签设置缺失。");
+        }
         if (Endpoint is null || Endpoint.Length > 512 || Endpoint.Any(char.IsControl) ||
             Endpoint.Length > 0 && !TryGetEndpoint(Endpoint, out _) ||
             Model is null || Model.Length > 128 || Model.Any(char.IsControl))
