@@ -53,6 +53,25 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnPersonalStats(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Views.PersonalStatsWindow(_viewModel.CreatePersonalStats()) { Owner = this };
+        _viewModel.HistoryAccountChanging += dialog.OnAccountChanging;
+        try
+        {
+            // 窗口打开期间，战报可能补齐了同局摘要。按编号定位最新对象，复用原有翻页和筛选重置逻辑。
+            if (dialog.ShowDialog() == true && dialog.SelectedGameId is long id &&
+                _viewModel.PersonalMatches.FirstOrDefault(m => m.GameId == id) is { } current)
+            {
+                _viewModel.OpenRecentMatchCommand.Execute(current);
+            }
+        }
+        finally
+        {
+            _viewModel.HistoryAccountChanging -= dialog.OnAccountChanging;
+        }
+    }
+
     private void OnAugmentStats(object sender, RoutedEventArgs e)
     {
         var dialog = new Views.AugmentStatsWindow(_viewModel.PersonalMatches) { Owner = this };

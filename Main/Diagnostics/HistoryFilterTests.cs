@@ -23,6 +23,9 @@ internal static class HistoryFilterTests
             var period = (ComboBox)window.FindName("HistoryPeriodBox");
             var search = (TextBox)window.FindName("HistorySearchBox");
             var list = (ListBox)window.FindName("PersonalMatchList");
+            var stats = (Button)window.FindName("PersonalStatsButton");
+            var footer = (StackPanel)stats.Parent;
+            SelfTests.Equal(footer.IsVisible && footer.ActualWidth <= list.ActualWidth, true, "最小窗口下战绩翻页与统计入口完整显示");
             mode.IsDropDownOpen = true;
             await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             SelfTests.Equal(mode.ItemContainerGenerator.ContainerFromIndex(1) is ComboBoxItem { IsVisible: true }, true, "筛选菜单实际可见");
@@ -36,6 +39,7 @@ internal static class HistoryFilterTests
             SelfTests.Equal(list.Items.Count, 1, "英雄与装备须同时命中并满足下拉条件");
             SelfTests.Equal(list.SelectedItem, original[0], "筛选后选中首条战绩");
             SelfTests.Equal(model.PersonalSummary, summary, "筛选不影响概览");
+            SelfTests.Equal(model.CreatePersonalStats().Metrics[0].Value, original.Length.ToString(), "分析统计独立于战绩页筛选");
             search.Text = "没有这个英雄";
             SelfTests.Equal(model.NoHistoryResults && model.SelectedPersonalMatch is null && model.PersonalDetails is null, true, "无结果清除选择和右侧详情");
             model.OpenRecentMatchCommand.Execute(original[12]);

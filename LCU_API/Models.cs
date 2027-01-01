@@ -11,6 +11,9 @@ public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int Cham
 {
     public string GameVersion { get; init; } = "";
     public string PlatformId { get; init; } = "";
+    public string TeamPosition { get; init; } = "";
+    public int? DamageToChampions { get; init; }
+    public bool HasLanes => QueueId is 400 or 420 or 430 or 440 or 480 or 490 or 700;
     public IReadOnlyList<int> ItemIds { get; init; } = [];
     public IReadOnlyList<int> SpellIds { get; init; } = [];
     public IReadOnlyList<int> PerkIds { get; init; } = [];
@@ -24,12 +27,17 @@ public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int Cham
     [System.Text.Json.Serialization.JsonIgnore]
     public int? LeaguePointsDelta { get; init; }
 
+    internal bool MatchesSummary(MatchRecord incoming)
+    {
+        return GameId == incoming.GameId && QueueId == incoming.QueueId &&
+            (ChampionId <= 0 || incoming.ChampionId <= 0 || ChampionId == incoming.ChampionId) &&
+            (PlatformId.Length == 0 || incoming.PlatformId.Length == 0 || PlatformId == incoming.PlatformId);
+    }
+
     /// <summary>只补充同一玩家同一场的缺项，不拼接两套装备或推测缺失的胜点。</summary>
     public MatchRecord CompleteFrom(MatchRecord incoming)
     {
-        if (GameId != incoming.GameId || QueueId != incoming.QueueId ||
-            ChampionId > 0 && incoming.ChampionId > 0 && ChampionId != incoming.ChampionId ||
-            PlatformId.Length > 0 && incoming.PlatformId.Length > 0 && PlatformId != incoming.PlatformId)
+        if (!MatchesSummary(incoming))
         {
             return this;
         }
@@ -51,6 +59,8 @@ public sealed record MatchRecord(long GameId, DateTimeOffset StartedAt, int Cham
             HasCreepScore = HasCreepScore || incoming.HasCreepScore,
             PlatformId = PlatformId.Length == 0 ? incoming.PlatformId : PlatformId,
             GameVersion = GameVersion.Length == 0 ? incoming.GameVersion : GameVersion,
+            TeamPosition = TeamPosition.Length == 0 ? incoming.TeamPosition : TeamPosition,
+            DamageToChampions = DamageToChampions ?? incoming.DamageToChampions,
             ItemIds = PreferComplete(ItemIds, incoming.ItemIds),
             SpellIds = PreferComplete(SpellIds, incoming.SpellIds),
             PerkIds = PreferComplete(PerkIds, incoming.PerkIds),

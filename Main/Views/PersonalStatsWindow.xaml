@@ -1,0 +1,161 @@
+<Window x:Class="Main.Views.PersonalStatsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:Main.Views"
+        Style="{StaticResource {x:Type Window}}" Title="{Binding Title}" Width="1120" Height="790"
+        MinWidth="960" MinHeight="620" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource HistoryFilterBox}">
+      <Setter Property="Height" Value="31" />
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontSize" Value="16" /><Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="PanelBox" TargetType="Border" BasedOn="{StaticResource Panel}">
+      <Setter Property="Padding" Value="14,10" />
+    </Style>
+    <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontSize" Value="13" /><Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <DataTemplate x:Key="Table">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="31" /><RowDefinition /></Grid.RowDefinitions>
+        <DockPanel Margin="6,0,22,0">
+          <DockPanel.Resources>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+              <Setter Property="TextAlignment" Value="Center" />
+            </Style>
+          </DockPanel.Resources>
+          <TextBlock Text="KDA" Width="54" DockPanel.Dock="Right" />
+          <TextBlock Text="胜率" Width="98" DockPanel.Dock="Right" />
+          <TextBlock Text="胜负" Width="92" DockPanel.Dock="Right" />
+          <TextBlock Text="场次" Width="46" DockPanel.Dock="Right" />
+          <TextBlock Text="名称" TextAlignment="Left" />
+        </DockPanel>
+        <ListBox Grid.Row="1" ItemsSource="{Binding}" Background="Transparent" BorderThickness="0" Padding="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="Row" CornerRadius="5" Background="Transparent" Padding="6,4" MinHeight="38">
+                  <ContentPresenter />
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource HoverBrush}" /></Trigger>
+                  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedBrush}" /></Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate></Setter.Value></Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <DockPanel ToolTip="{Binding Hint}">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Kda}" Style="{StaticResource Cell}" Width="54" />
+                <StackPanel DockPanel.Dock="Right" Width="98" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding RateText}" Foreground="{StaticResource PrimaryBrush}" Style="{StaticResource Cell}" FontWeight="SemiBold" />
+                  <Grid Width="70" Height="3" Margin="0,4,0,0" Background="{StaticResource BorderBrush}">
+                    <Rectangle Fill="{StaticResource PrimaryBrush}">
+                      <Rectangle.RenderTransform>
+                        <ScaleTransform ScaleX="{Binding Fraction}" />
+                      </Rectangle.RenderTransform>
+                    </Rectangle>
+                  </Grid>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Results}" Width="92" Style="{StaticResource Cell}" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Width="46" Style="{StaticResource Cell}" />
+                <Viewbox Width="28" Height="28" Margin="0,0,8,0">
+                  <Viewbox.Style><Style TargetType="Viewbox"><Style.Triggers>
+                    <DataTrigger Binding="{Binding ChampionId}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                  </Style.Triggers></Style></Viewbox.Style>
+                  <views:GameIcon IconId="{Binding ChampionId}" Category="champions" />
+                </Viewbox>
+                <TextBlock Text="{Binding Name}" Style="{StaticResource Cell}" TextAlignment="Left" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
+  <Grid Margin="18,8,18,12">
+    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="0.9*" MinHeight="185" />
+      <RowDefinition Height="1.1*" /><RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Content="重置" Command="{Binding ResetCommand}" Padding="14,4" Margin="8,0,0,0" />
+      <ComboBox DockPanel.Dock="Right" Width="126" ItemsSource="{Binding Limits}" SelectedValue="{Binding Limit}"
+                SelectedValuePath="Key" DisplayMemberPath="Value" AutomationProperties.Name="统计场次" />
+      <ComboBox DockPanel.Dock="Right" Width="164" ItemsSource="{Binding Champions}" SelectedValue="{Binding Champion}"
+                SelectedValuePath="Key" DisplayMemberPath="Value" Margin="8,0" AutomationProperties.Name="统计英雄" />
+      <ComboBox DockPanel.Dock="Right" Width="134" ItemsSource="{Binding Modes}" SelectedIndex="{Binding Mode}" AutomationProperties.Name="统计模式" />
+      <TextBlock Text="个人表现" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" />
+      <TextBlock Text="{Binding Scope}" Style="{StaticResource Caption}" Margin="14,0,6,0" />
+    </DockPanel>
+    <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource PanelBox}" Margin="0,0,0,12">
+      <ItemsControl ItemsSource="{Binding Metrics}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate><DataTemplate>
+          <StackPanel HorizontalAlignment="Center" ToolTip="{Binding Hint}">
+            <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" Style="{StaticResource Caption}" />
+            <TextBlock Text="{Binding Value}" HorizontalAlignment="Center" FontSize="23" FontWeight="SemiBold" Margin="0,2" />
+            <TextBlock Text="{Binding Coverage}" HorizontalAlignment="Center" Style="{StaticResource Caption}" />
+          </StackPanel>
+        </DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <Border Grid.Row="2" Style="{StaticResource PanelBox}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Height="31" Margin="0,0,0,6">
+          <TextBlock Text="胜率趋势" Style="{StaticResource Heading}" />
+          <TextBlock Text="每局回看最近 10 场" HorizontalAlignment="Right" Style="{StaticResource Caption}" />
+        </DockPanel>
+        <TextBlock Text="{Binding Streaks}" DockPanel.Dock="Bottom" FontSize="13" Margin="0,6,0,0"
+                   ToolTip="按筛选后的对局顺序统计。未知胜负会中断连续记录。" />
+        <views:PersonalTrendChart x:Name="RateChart" MouseLeftButtonUp="OnTrendClick" Points="{Binding Rates}" IsRate="True" AutomationProperties.Name="最近十局滚动胜率" />
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource PanelBox}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding RankedQueues}" SelectedValue="{Binding RankedQueue}"
+                    DisplayMemberPath="Value" SelectedValuePath="Key" Width="105" AutomationProperties.Name="胜点队列" />
+          <TextBlock Text="累计胜点变化" Style="{StaticResource Heading}" />
+        </DockPanel>
+        <TextBlock Text="{Binding PointSummary}" DockPanel.Dock="Bottom" Margin="0,6,0,0" FontSize="13"
+                   ToolTip="只累计当前范围中该队列有记录的胜点变化，缺失处断开。曲线不代表实际段位胜点。" />
+        <views:PersonalTrendChart MouseLeftButtonUp="OnTrendClick" Points="{Binding Points}" AutomationProperties.Name="已记录胜点净变化" />
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="3" Margin="0,12,0,0" Style="{StaticResource PanelBox}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top">
+          <ComboBox DockPanel.Dock="Right" Width="98" ItemsSource="{Binding Sorts}" SelectedIndex="{Binding Sort}" AutomationProperties.Name="英雄排序" />
+          <ComboBox DockPanel.Dock="Right" Width="118" ItemsSource="{Binding Minimums}" SelectedValue="{Binding Minimum}"
+                    DisplayMemberPath="Value" SelectedValuePath="Key" Margin="0,0,8,0" AutomationProperties.Name="最少已知胜负局数" />
+          <TextBlock Text="英雄排行" Style="{StaticResource Heading}" />
+        </DockPanel>
+        <Grid>
+          <ContentControl Content="{Binding Heroes}" ContentTemplate="{StaticResource Table}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+          <TextBlock Text="{Binding HeroHint}" Style="{StaticResource Caption}" HorizontalAlignment="Center" IsHitTestVisible="False" />
+        </Grid>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="3" Grid.Column="2" Margin="0,12,0,0" Style="{StaticResource PanelBox}">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top">
+          <ComboBox DockPanel.Dock="Right" Width="105" ItemsSource="{Binding Groups}" SelectedIndex="{Binding Group}" AutomationProperties.Name="统计分组" />
+          <TextBlock Text="表现分布" Style="{StaticResource Heading}" />
+          <TextBlock Text="{Binding GroupSummary}" Style="{StaticResource Caption}" Margin="14,0,4,0"
+                     ToolTip="仅使用战绩或已缓存复盘中的明确分路。旧对局可以打开复盘后重新查看统计。时间按北京时间，周一为每周第一天。" />
+        </DockPanel>
+        <ContentControl Content="{Binding Breakdown}" ContentTemplate="{StaticResource Table}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      </DockPanel>
+    </Border>
+    <DockPanel Grid.Row="4" Grid.ColumnSpan="3" Margin="0,10,0,0">
+      <Button DockPanel.Dock="Right" Content="关闭" Click="OnClose" Padding="16,5" />
+      <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="8,0" />
+      <TextBlock Text="按本地已知胜负计算胜率。悬停查看样本，点击趋势图可定位到对应战绩。" Style="{StaticResource Caption}" />
+    </DockPanel>
+  </Grid>
+</Window>

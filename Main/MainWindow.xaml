@@ -159,6 +159,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,6">
               <Button DockPanel.Dock="Right" Content="{Binding PersonalCount}" ContentStringFormat="查看全部 {0} 局" Command="{Binding NavigateCommand}" CommandParameter="1" Foreground="{StaticResource PrimaryBrush}" Padding="10,5" FontSize="13" />
+              <Button DockPanel.Dock="Right" Content="数据分析" Click="OnPersonalStats" Foreground="{StaticResource PrimaryBrush}" Margin="0,0,8,0" Padding="10,5" FontSize="13" />
               <TextBlock Text="最近对局" Style="{StaticResource SectionTitle}" />
               <TextBlock VerticalAlignment="Center" Text="{Binding PersonalState}" ToolTip="{Binding PersonalState}" Style="{StaticResource Caption}" Margin="16,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
             </DockPanel>
@@ -278,9 +279,17 @@
               <StackPanel Grid.Row="1" Margin="0,6,0,0">
                 <TextBlock Text="{Binding PersonalPageSummary}" Style="{StaticResource Caption}" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" Margin="0,0,0,8" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                  <Button Content="上一页" Command="{Binding PreviousPersonalPageCommand}" IsEnabled="{Binding CanPreviousPersonalPage}" Padding="8,6" />
-                  <Button Content="下一页" Command="{Binding NextPersonalPageCommand}" IsEnabled="{Binding CanNextPersonalPage}" Padding="8,6" Margin="6,0,0,0" />
-                  <Button Content="强化统计" Click="OnAugmentStats" Foreground="{StaticResource PrimaryBrush}" Padding="8,6" Margin="6,0,0,0"
+                  <StackPanel.Resources>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                      <Setter Property="Padding" Value="4,6" /><Setter Property="FontSize" Value="13" />
+                      <Setter Property="Margin" Value="2,0" />
+                    </Style>
+                  </StackPanel.Resources>
+                  <Button Content="上一页" Command="{Binding PreviousPersonalPageCommand}" IsEnabled="{Binding CanPreviousPersonalPage}" />
+                  <Button Content="下一页" Command="{Binding NextPersonalPageCommand}" IsEnabled="{Binding CanNextPersonalPage}" />
+                  <Button x:Name="PersonalStatsButton" Content="数据分析" Click="OnPersonalStats" Foreground="{StaticResource PrimaryBrush}"
+                          ToolTip="查看个人胜率趋势、排位胜点、英雄排行和分路及时间统计" />
+                  <Button Content="强化统计" Click="OnAugmentStats" Foreground="{StaticResource PrimaryBrush}"
                           ToolTip="查看本人全部海克斯大乱斗的强化和双强化组合胜率" />
                 </StackPanel>
               </StackPanel>

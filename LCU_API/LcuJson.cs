@@ -61,7 +61,7 @@ public static class LcuJson
             var record = ParseMatchRecord(root, participant);
             return new MatchPlayer(team, teamId, string.IsNullOrWhiteSpace(name) ? "身份未提供" : name, IsSelf(player),
                 record,
-                OptionalStat(stats, "totalDamageDealtToChampions"), OptionalStat(stats, "goldEarned"))
+                record.DamageToChampions, OptionalStat(stats, "goldEarned"))
             {
                 ParticipantId = OptionalStat(participant, "participantId"),
                 Puuid = string.IsNullOrWhiteSpace(Text(player, "puuid")) ? null : Text(player, "puuid"),
@@ -87,6 +87,25 @@ public static class LcuJson
         return value is <= int.MaxValue ? (int)value : null;
     }
 
+    private static string ReadPosition(JsonElement participant)
+    {
+        var position = Text(participant, "teamPosition");
+        if (position is "TOP" or "JUNGLE" or "MIDDLE" or "BOTTOM" or "UTILITY")
+        {
+            return position;
+        }
+        // 旧版战绩把下路双人组记在同一条线上，必须有明确的角色才能区分下路和辅助。
+        var timeline = Get(participant, "timeline");
+        var lane = Text(timeline, "lane");
+        return (lane, Text(timeline, "role")) switch
+        {
+            ("TOP" or "MIDDLE" or "JUNGLE", _) => lane,
+            ("BOTTOM", "DUO_CARRY") => "BOTTOM",
+            ("BOTTOM", "DUO_SUPPORT") => "UTILITY",
+            _ => ""
+        };
+    }
+
     private static MatchRecord ParseMatchRecord(JsonElement game, JsonElement participant)
     {
         var stats = Get(participant, "stats");
@@ -102,6 +121,8 @@ public static class LcuJson
             (int)Number(stats, "assists"), (int)(Number(stats, "totalMinionsKilled") + Number(stats, "neutralMinionsKilled")),
             (int)Number(game, "gameDuration"))
         {
+            TeamPosition = ReadPosition(participant),
+            DamageToChampions = OptionalStat(stats, "totalDamageDealtToChampions"),
             HasKills = OptionalStat(stats, "kills").HasValue,
             HasDeaths = OptionalStat(stats, "deaths").HasValue,
             HasAssists = OptionalStat(stats, "assists").HasValue,

@@ -6,6 +6,12 @@ namespace Main.ViewModels;
 public sealed partial class MainViewModel
 {
     #region 方法
+    internal PersonalStatsViewModel CreatePersonalStats()
+    {
+        // 分析使用打开时的完整列表，不受战绩页搜索和当前页码影响。
+        return new PersonalStatsViewModel(PersonalMatches, _historyOwner, _demo ? null : _historyDatabase, _demo);
+    }
+
     internal async Task RestoreHistoryAsync(CancellationToken token)
     {
         if (_historyDatabase is null || _demo) return;

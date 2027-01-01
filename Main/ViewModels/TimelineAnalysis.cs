@@ -199,7 +199,7 @@ internal static class TimelineAnalysis
     private static void AddLane(List<ReviewEvent> rows, MatchTimeline data, MatchPlayer player, IReadOnlyList<MatchPlayer> players)
     {
         if (player.ParticipantId is not int id || !data.Positions.TryGetValue(id, out var lane) ||
-            player.Record.QueueId is not (400 or 420 or 430 or 440 or 480 or 490 or 700))
+            !player.Record.HasLanes)
         {
             return;
         }
