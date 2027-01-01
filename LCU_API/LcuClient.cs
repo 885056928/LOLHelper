@@ -210,6 +210,7 @@ public sealed partial class LcuClient : IDisposable
     }
 
     public (long Id, int Queue) CurrentGame { get; private set; }
+    public int CurrentMayhemChampionId { get; private set; }
 
     /// <summary>只认本局结算通知。缺失、跳过更新和真实的零胜点需要区分。</summary>
     public async Task<int?> GetLeaguePointsDeltaAsync(long gameId, int queueId, CancellationToken token)
@@ -233,6 +234,7 @@ public sealed partial class LcuClient : IDisposable
     public async Task<IReadOnlyList<RosterMember>> GetRosterAsync(string phase, PlayerProfile self, CancellationToken token)
     {
         CurrentGame = default;
+        CurrentMayhemChampionId = 0;
         if (phase is not ("ChampSelect" or "GameStart" or "InProgress" or "Reconnect"))
         {
             return [];
@@ -247,6 +249,10 @@ public sealed partial class LcuClient : IDisposable
             if (id > 0)
             {
                 CurrentGame = (id, (int)LcuJson.Number(LcuJson.Get(game, "queue"), "id"));
+                if (CurrentGame.Queue == 2400 && phase is "InProgress" or "Reconnect")
+                {
+                    CurrentMayhemChampionId = LcuJson.MayhemChampion(game, self);
+                }
             }
         }
         var roster = root is not null ? LcuJson.ParseRoster(root.Value, phase, self.Puuid, self.SummonerId) : [];

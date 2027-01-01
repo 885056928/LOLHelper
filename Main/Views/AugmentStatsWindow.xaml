@@ -12,15 +12,17 @@
       <DockPanel.Resources>
         <Style TargetType="ComboBox" BasedOn="{StaticResource HistoryFilterBox}" />
       </DockPanel.Resources>
-      <ComboBox Width="126" ItemsSource="{Binding Modes}" SelectedIndex="{Binding Mode}" AutomationProperties.Name="单项或组合" />
-      <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{Binding Champions}" SelectedValuePath="Key" DisplayMemberPath="Value"
+      <ComboBox Width="110" ItemsSource="{Binding Modes}" SelectedIndex="{Binding Mode}" AutomationProperties.Name="单项或组合" />
+      <ComboBox Width="122" Margin="8,0,0,0" ItemsSource="{Binding Champions}" SelectedValuePath="Key" DisplayMemberPath="Value"
                 SelectedValue="{Binding Champion}" AutomationProperties.Name="英雄" />
-      <ComboBox Width="118" Margin="8,0,0,0" ItemsSource="{Binding Limits}" SelectedValuePath="Key" DisplayMemberPath="Value"
+      <ComboBox Width="105" Margin="8,0,0,0" ItemsSource="{Binding Patches}" SelectedIndex="{Binding Patch}"
+                AutomationProperties.Name="游戏版本" ToolTip="按游戏主次版本筛选，版本未知的对局仅计入全部版本" />
+      <ComboBox Width="108" Margin="8,0,0,0" ItemsSource="{Binding Limits}" SelectedValuePath="Key" DisplayMemberPath="Value"
                 SelectedValue="{Binding Limit}" AutomationProperties.Name="英雄场次范围" />
       <ComboBox Width="114" Margin="8,0,0,0" ItemsSource="{Binding Minimums}" SelectedValuePath="Key" DisplayMemberPath="Value"
                 SelectedValue="{Binding Minimum}" AutomationProperties.Name="最少已知胜负样本" />
       <ComboBox Width="102" Margin="8,0,0,0" ItemsSource="{Binding Sorts}" SelectedIndex="{Binding Sort}" AutomationProperties.Name="排序" />
-      <TextBlock Margin="16,0,8,0" Text="强化名称 / ID" FontSize="13" />
+      <TextBlock Margin="10,0,6,0" Text="强化 / ID" FontSize="13" />
       <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Padding="8,0" VerticalContentAlignment="Center"
                AutomationProperties.Name="搜索强化" ToolTip="可输入两个名称或编号，用空格分隔" />
     </DockPanel>
@@ -65,6 +67,13 @@
       <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="10">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Text="对应战绩 · 点击查看详情" Style="{StaticResource Caption}" Margin="6,6,0,12" />
+          <ScrollViewer DockPanel.Dock="Top" MaxHeight="84" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Selected.PatchResults}">
+              <ItemsControl.ItemTemplate><DataTemplate>
+                <TextBlock Text="{Binding}" Style="{StaticResource Caption}" Foreground="{StaticResource PrimaryBrush}" Margin="6,0,4,6" />
+              </DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Selected.Games}">
               <ItemsControl.ItemTemplate><DataTemplate>

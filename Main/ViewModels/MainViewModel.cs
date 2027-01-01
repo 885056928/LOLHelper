@@ -410,6 +410,7 @@ public sealed partial class MainViewModel : ObservableObject
         bool profileIconChanged;
         if (currentProfile.Puuid != _profile!.Puuid)
         {
+            ResetAugmentOverlayGame();
             ApplyMayhemSelection(false);
             await StopMayhemRankingsAsync();
             MayhemRankings.Clear();
@@ -614,7 +615,12 @@ public sealed partial class MainViewModel : ObservableObject
             var parsed = Version.Parse(version.Split('+')[0]);
             GameVersionText = $"LOL {parsed.Major}.{parsed.Minor}";
             GameVersionDescription = "当前英雄联盟版本：" + version;
+            var previous = _gameVersion;
             _gameVersion = version;
+            if (previous != version)
+            {
+                OnPropertyChanged(nameof(ObservedPatch));
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
         {
@@ -814,6 +820,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void NotifyPersonalSummary(long? selectedGameId = null)
     {
+        MayhemAdvice?.UpdateHistory(PersonalMatches);
         OnPropertyChanged(nameof(LatestMatches));
         OnPropertyChanged(nameof(PersonalKda));
         OnPropertyChanged(nameof(PersonalResults));
@@ -964,7 +971,7 @@ public sealed partial class MainViewModel : ObservableObject
             _replayCancellation?.Cancel();
         }
         NotifyReplay();
-        ResetAugmentOverlayGame();
+        ResetAugmentOverlayGame(phase is "InProgress" or "Reconnect");
         if (phase != "ChampSelect") ApplyMayhemSelection(false);
         // 先清除上一阶段的名单，再通知窗口显示，避免短暂展示上一场或已过期的队伍。
         Allies.Clear();

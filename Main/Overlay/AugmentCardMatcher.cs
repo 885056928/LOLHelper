@@ -47,8 +47,12 @@ internal sealed class AugmentCardMatcher
                     if (end > start && word.X - (words[end - 1].X + words[end - 1].Width) > Math.Max(word.Height, words[end - 1].Height) * 2.5) break;
                     text.Append(Normalize(word.Text));
                     bounds.Union(new Rect(word.X, word.Y, word.Width, word.Height));
-                    if (_names.TryGetValue(text.ToString(), out var entry) && bounds.Height >= 12 && bounds.Top > frame.Height * .2 && bounds.Bottom < frame.Height * .8)
+                    // 中文 OCR 在悬停提示出现时可能把“护”拆成左右偏旁。仅合并同一行的确切拆字，仍须完整命中唯一名称。
+                    var title = text.ToString().Replace("扌户", "护", StringComparison.Ordinal);
+                    if (_names.TryGetValue(title, out var entry) && bounds.Height >= 12 && bounds.Top > frame.Height * .2 && bounds.Bottom < frame.Height * .8)
+                    {
                         found.Add(new(entry.Id, entry.Name, entry.Tier, bounds));
+                    }
                 }
             }
         }

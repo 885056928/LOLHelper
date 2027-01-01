@@ -11,8 +11,25 @@
     <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
     <ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter"><Setter Property="Canvas.Left" Value="{Binding Left}" /><Setter Property="Canvas.Top" Value="{Binding Top}" /></Style></ItemsControl.ItemContainerStyle>
     <ItemsControl.ItemTemplate><DataTemplate>
-      <Border Width="76" Height="46" Background="{StaticResource AnalysisSurfaceBrush}" BorderBrush="{StaticResource PrimaryBrush}" BorderThickness="2" CornerRadius="6">
-        <TextBlock Text="{Binding Text}" FontFamily="Consolas" FontSize="28" FontWeight="Bold" Foreground="{StaticResource WarningBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <Border Width="{Binding Width}" Height="{Binding Height}" Background="{StaticResource AnalysisSurfaceBrush}" BorderBrush="{StaticResource PrimaryBrush}" BorderThickness="2" CornerRadius="6">
+        <Viewbox StretchDirection="DownOnly">
+          <StackPanel Margin="5,1">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <TextBlock Text="{Binding Text}" FontFamily="Consolas" FontSize="25" FontWeight="Bold" Foreground="{StaticResource WarningBrush}" />
+              <TextBlock Text="{Binding Option.Badge}" FontSize="14" FontWeight="SemiBold" Margin="5,0,0,0" Foreground="{StaticResource PrimaryBrush}" />
+            </StackPanel>
+            <StackPanel TextElement.FontSize="13">
+              <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                  <Style.Triggers><DataTrigger Binding="{Binding Option}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                </Style>
+              </StackPanel.Style>
+              <TextBlock HorizontalAlignment="Center" Text="{Binding Option.Personal, StringFormat=个人  {0}}" />
+              <TextBlock HorizontalAlignment="Center" Text="{Binding Option.Champion, StringFormat=本英雄  {0}}" />
+              <TextBlock HorizontalAlignment="Center" Text="{Binding Option.OverlayPair}" Foreground="{StaticResource PrimaryBrush}" />
+            </StackPanel>
+          </StackPanel>
+        </Viewbox>
       </Border>
     </DataTemplate></ItemsControl.ItemTemplate>
   </ItemsControl>

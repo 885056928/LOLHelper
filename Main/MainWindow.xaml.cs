@@ -83,6 +83,31 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnMayhemAdvice(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.MayhemAdvice is not { } advice)
+        {
+            return;
+        }
+        var dialog = new Views.MayhemAdviceWindow(advice) { Owner = this };
+        void CloseOnChange(object? source, PropertyChangedEventArgs args)
+        {
+            if (!_viewModel.IsMayhemGame || !_viewModel.AugmentOverlayEnabled || _viewModel.MayhemAdvice != advice)
+            {
+                dialog.Close();
+            }
+        }
+        _viewModel.PropertyChanged += CloseOnChange;
+        try
+        {
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _viewModel.PropertyChanged -= CloseOnChange;
+        }
+    }
+
     private void OnAugmentStats(object sender, RoutedEventArgs e)
     {
         var dialog = new Views.AugmentStatsWindow(_viewModel.PersonalMatches) { Owner = this };

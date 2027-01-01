@@ -93,6 +93,18 @@
     </Border>
     <DockPanel Grid.Column="1" Margin="20,0">
       <Button DockPanel.Dock="Right" Content="设置" Click="OnSettings" Padding="14,6" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="偏好设置、玩家备注与本地数据" />
+      <Button DockPanel.Dock="Right" Content="本局强化" Click="OnMayhemAdvice" Padding="14,6" Margin="8,0,0,0" VerticalAlignment="Center"
+              Foreground="{StaticResource PrimaryBrush}" ToolTip="确认已选强化，查看本局英雄推荐和个人组合胜率">
+        <Button.Style>
+          <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding IsMayhemGame}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+              <DataTrigger Binding="{Binding MayhemAdvice}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+              <DataTrigger Binding="{Binding AugmentOverlayEnabled}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Button.Style>
+      </Button>
       <Button DockPanel.Dock="Right" Content="高级查询" Click="OnAdvancedHistory" Padding="14,6" Margin="8,0,0,0" VerticalAlignment="Center"
               Visibility="{Binding SelectedPage, Converter={StaticResource PageVisibility}, ConverterParameter=1}" ToolTip="组合筛选本地战绩，查询历史队友与对手" />
       <Button DockPanel.Dock="Right" Content="刷新数据" Command="{Binding RefreshCommand}" Padding="15,6" VerticalAlignment="Center" Foreground="{StaticResource PrimaryBrush}" />

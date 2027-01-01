@@ -42,6 +42,14 @@ internal static class MayhemRankingTests
         using var api = new LcuClient(new HttpClient(local) { BaseAddress = new Uri("https://127.0.0.1:12345") }, resourceClient: new HttpClient(source));
         var profile = new PlayerProfile(1, "self", "测试", 1, 1);
         SelfTests.Equal(await api.GetCurrentQueueIdAsync(), 2400, "游戏内评级模式读取真实队列ID");
+        await api.GetRosterAsync("InProgress", profile, default);
+        SelfTests.Equal(api.CurrentMayhemChampionId, 99, "本人英雄缺失时仅使用本局选人记录");
+        local.Champion = 103;
+        await api.GetRosterAsync("Reconnect", profile, default);
+        SelfTests.Equal(api.CurrentMayhemChampionId, 103, "重连使用当前队伍中的本人英雄");
+        await api.GetRosterAsync("ChampSelect", profile, default);
+        SelfTests.Equal(api.CurrentMayhemChampionId, 0, "选人阶段清除上局英雄");
+        local.Champion = 0;
         SelfTests.Equal((await api.GetMayhemSelectionAsync(profile)).IsAwaitingChampion, true, "通过本人cellId判断未选英雄，不取队伍第一位");
         local.Champion = 103;
         var selected = await api.GetMayhemSelectionAsync(profile);
@@ -297,7 +305,16 @@ internal static class MayhemRankingTests
             var session = request.RequestUri!.AbsolutePath == "/lol-champ-select/v1/session";
             var body = session ? JsonSerializer.Serialize(new { localPlayerCellId = HideCell ? (int?)null : 2,
                 myTeam = new[] { new { cellId = 0, championId = 7 }, new { cellId = 2, championId = Champion } } }) :
-                JsonSerializer.Serialize(new { gameData = new { queue = new { id = Queue } } });
+                JsonSerializer.Serialize(new
+                {
+                    gameData = new
+                    {
+                        gameId = 10,
+                        queue = new { id = Queue },
+                        teamOne = new[] { new { puuid = "other", championId = 1 }, new { puuid = "self", championId = Champion } },
+                        playerChampionSelections = new[] { new { puuid = "self", championId = 99 } }
+                    }
+                });
             return new HttpResponseMessage(!session && FailQueue ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK) { Content = new StringContent(body) };
         }
     }

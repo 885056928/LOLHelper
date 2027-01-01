@@ -142,6 +142,31 @@ public static class LcuJson
         };
     }
 
+    // 仅在游戏中读取本局英雄。选人早期的 gameflow 可能残留上一场选择，不能据此补全匿名名单。
+    internal static int MayhemChampion(JsonElement game, PlayerProfile owner)
+    {
+        var team = Array(game, "teamOne").Concat(Array(game, "teamTwo")).Where(IsMine).ToArray();
+        if (team.Length > 1)
+        {
+            return 0;
+        }
+        if (team.Length == 1 && OptionalStat(team[0], "championId") is > 0 and int id)
+        {
+            return id;
+        }
+        var selections = Array(game, "playerChampionSelections").Where(IsMine).ToArray();
+        return selections.Length == 1 ? OptionalStat(selections[0], "championId") ?? 0 : 0;
+
+        bool IsMine(JsonElement player)
+        {
+            var puuid = Text(player, "puuid");
+            var summoner = Number(player, "summonerId");
+            return !string.IsNullOrWhiteSpace(puuid) ? puuid == owner.Puuid &&
+                (summoner <= 0 || owner.SummonerId <= 0 || summoner == owner.SummonerId) :
+                owner.SummonerId > 0 && summoner == owner.SummonerId;
+        }
+    }
+
     public static IReadOnlyList<RosterMember> ParseRoster(JsonElement root, string phase, string ownPuuid, long ownSummonerId = 0)
     {
         var result = new List<RosterMember>();

@@ -12,15 +12,32 @@ public sealed record AugmentUsage(int First, int Second, string Name, IReadOnlyL
     public double? Rate => Samples == 0 ? null : 100d * Wins / Samples;
     public string RateText => Rate.HasValue ? $"{Rate:0.#}%" : "—";
     public string Results => $"{Wins} 胜  {Losses} 负";
+    public IReadOnlyList<string> PatchResults
+    {
+        get
+        {
+            // 只比较当前筛选样本内能核对补丁的场次，未知版本不并入最新一版。
+            var patches = Games.GroupBy(m => AugmentStatsViewModel.PatchOf(m.GameVersion))
+                .Where(g => g.Key.Length > 0).ToArray();
+            if (patches.Length < 2)
+            {
+                return [];
+            }
+            return patches.Select(group =>
+            {
+                var row = new AugmentUsage(First, Second, Name, group.ToArray());
+                return $"{group.Key}    {row.Results}    {row.RateText}";
+            }).ToArray();
+        }
+    }
 }
 
 public sealed class AugmentStatsViewModel : ObservableObject
 {
     public AugmentStatsViewModel(IEnumerable<MatchRecord> history)
     {
-        // 只取本人海克斯大乱斗，排除斗魂竞技场等也会返回强化字段的模式。
-        _history = history.Where(x => x.QueueId == 2400 && x.GameId > 0)
-            .OrderByDescending(x => x.StartedAt).DistinctBy(x => x.GameId).ToArray();
+        _history = MayhemHistory(history);
+        Patches = ["全部版本", .. _history.Select(m => PatchOf(m.GameVersion)).Where(p => p.Length > 0).Distinct()];
         Champions = new Dictionary<int, string> { [0] = "全部英雄" };
         foreach (var game in _history.Where(x => x.ChampionId > 0).DistinctBy(x => x.ChampionId).OrderBy(x => x.ChampionName))
         {
@@ -32,6 +49,9 @@ public sealed class AugmentStatsViewModel : ObservableObject
     #region 属性
     private readonly MatchRecord[] _history;
     private int _champion;
+    private int _patch;
+    public IReadOnlyList<string> Patches { get; }
+    public int Patch { get => _patch; set => ChangeFilter(ref _patch, value); }
     private int _limit;
     private int _mode;
     private int _sort;
@@ -88,24 +108,49 @@ public sealed class AugmentStatsViewModel : ObservableObject
         }
     }
 
+    internal static MatchRecord[] MayhemHistory(IEnumerable<MatchRecord> history)
+    {
+        // 只取本人海克斯大乱斗，排除斗魂竞技场等也会返回强化字段的模式。
+        return history.Where(x => x.QueueId == 2400 && x.GameId > 0)
+            .OrderByDescending(x => x.StartedAt).DistinctBy(x => x.GameId).ToArray();
+    }
+
+    internal static string PatchOf(string version)
+    {
+        return Version.TryParse(version.Split('+')[0], out var parsed) ? $"{parsed.Major}.{parsed.Minor}" : "";
+    }
+
     private void Rebuild()
     {
-        var games = _history.Where(x => Champion == 0 || x.ChampionId == Champion)
+        var games = _history.Where(x => (Champion == 0 || x.ChampionId == Champion) &&
+                (Patch == 0 || PatchOf(x.GameVersion) == Patches[Patch]))
             .Take(Limit == 0 ? _history.Length : Limit).ToArray();
+        _all = CollectUsage(games, Mode == 1, out var covered);
+        var wins = games.Count(x => x.Win == true);
+        var known = games.Count(x => x.Win.HasValue);
+        var rate = known > 0 ? $"{100d * wins / known:0.#}%" : "—";
+        Summary = $"范围内 {games.Length} 局    ·    胜率 {rate}（{wins} 胜 {known - wins} 负）    ·    有{(Mode == 0 ? "强化" : "组合")}记录 {covered} 局";
+        OnPropertyChanged(nameof(Summary));
+        FilterRows();
+    }
+
+    // 历史统计和本局推荐共用相同的去重、组合及有效样本口径。
+    internal static AugmentUsage[] CollectUsage(IEnumerable<MatchRecord> games, bool pairs, out int covered)
+    {
         var usages = new Dictionary<(int First, int Second), List<MatchRecord>>();
-        var covered = 0;
+        covered = 0;
         foreach (var game in games)
         {
             // 每局的同一强化只计一次，先排序再取两两组合，避免交换顺序产生两份样本。
             var ids = game.AugmentIds.Where(id => id > 0).Distinct().Order().ToArray();
-            if (ids.Length <= Mode)
+            if (ids.Length < (pairs ? 2 : 1))
             {
                 continue;
             }
             covered++;
             for (var i = 0; i < ids.Length; i++)
             {
-                if (Mode == 0)
+                if (!pairs)
                 {
                     AddGame(ids[i], 0, game);
                     continue;
@@ -126,17 +171,11 @@ public sealed class AugmentStatsViewModel : ObservableObject
             records.Add(game);
         }
 
-        _all = usages.Select(pair => new AugmentUsage(pair.Key.First, pair.Key.Second,
+        return usages.Select(pair => new AugmentUsage(pair.Key.First, pair.Key.Second,
             AugmentName(pair.Key.First) + (pair.Key.Second > 0 ? " + " + AugmentName(pair.Key.Second) : ""), pair.Value)).ToArray();
-        var wins = games.Count(x => x.Win == true);
-        var known = games.Count(x => x.Win.HasValue);
-        var rate = known > 0 ? $"{100d * wins / known:0.#}%" : "—";
-        Summary = $"范围内 {games.Length} 局    ·    胜率 {rate}（{wins} 胜 {known - wins} 负）    ·    有{(Mode == 0 ? "强化" : "组合")}记录 {covered} 局";
-        OnPropertyChanged(nameof(Summary));
-        FilterRows();
     }
 
-    private static string AugmentName(int id)
+    internal static string AugmentName(int id)
     {
         return GameIconCatalog.Find("augments", id)?.Name ?? $"强化 {id}";
     }

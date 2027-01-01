@@ -15,6 +15,7 @@ internal sealed class AugmentOverlaySession
     private CancellationTokenSource? _session;
     private bool _closed;
     private bool _blocked;
+    private string _patch = "";
     private AugmentSelectionTracker? _selection;
     private GameFrameBounds? _observedBounds;
     private bool Eligible => _model.AugmentOverlayEnabled && _model.IsMayhemGame;
@@ -34,12 +35,45 @@ internal sealed class AugmentOverlaySession
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.AugmentOverlayEnabled) or nameof(MainViewModel.IsMayhemGame)) _blocked = false;
-        if (!Eligible)
+        // 本局身份或版本变化时取消并等待旧读取，避免迟到的英雄推荐覆盖新对局。
+        var changed = e.PropertyName == nameof(MainViewModel.MayhemAdvice) ||
+            e.PropertyName == nameof(MainViewModel.ObservedPatch) && _model.ObservedPatch != _patch;
+        if (changed || e.PropertyName is nameof(MainViewModel.AugmentOverlayEnabled) or nameof(MainViewModel.IsMayhemGame))
+        {
+            _blocked = false;
+        }
+        if (changed || !Eligible)
         {
             Hide();
             _session?.Cancel();
         }
+    }
+
+    private static async Task PrepareAdviceAsync(LcuClient api, MayhemAdviceViewModel advice,
+        MayhemRankingResult result, string patch, CancellationToken token)
+    {
+        advice.Start(result, patch, DateTimeOffset.UtcNow);
+        if (advice.ChampionId <= 0)
+        {
+            return;
+        }
+        var champion = result.Rankings.Champions.FirstOrDefault(c => c.ChampionId == advice.ChampionId);
+        MayhemChampionRecommendations? recommendations = null;
+        if (champion is not null)
+        {
+            try
+            {
+                recommendations = await api.GetMayhemChampionRecommendationsAsync(champion, result.Rankings.Patch,
+                    LcuClient.MayhemRankingDirectory, token: token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+            {
+                // 英雄页可能晚于全局榜更新，单独降级，保留已核对版本的全局评级和本地样本。
+                System.Diagnostics.Debug.WriteLine("本局英雄推荐不可用：" + ex.GetType().Name);
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        advice.ApplyRecommendations(recommendations, DateTimeOffset.UtcNow);
     }
 
     public async Task RunAsync(CancellationToken token)
@@ -54,19 +88,30 @@ internal sealed class AugmentOverlaySession
                 if (_blocked) continue;
                 _session = CancellationTokenSource.CreateLinkedTokenSource(token);
                 var active = _session.Token;
+                var advice = _model.MayhemAdvice;
                 try
                 {
                     _model.AugmentOverlayStatus = "强化评级：准备当前版本排行和中文识别…";
                     var connection = await LcuConnectionDiscovery.DiscoverAsync(active) ?? throw new InvalidOperationException("客户端连接不可用。");
                     AramMayhemRankings rankings;
+                    DateTimeOffset checkedAt;
                     using (var api = new LcuClient(connection))
                     {
                         var version = await api.GetGameVersionAsync(active);
                         var result = await api.GetMayhemRankingsAsync(version, LcuClient.MayhemRankingDirectory, token: active);
-                        var patch = Version.Parse(version.Split('+')[0]);
-                        if (result.IsStale || result.Rankings.Patch != $"{patch.Major}.{patch.Minor}")
+                        active.ThrowIfCancellationRequested();
+                        _patch = AugmentStatsViewModel.PatchOf(version);
+                        checkedAt = result.CheckedAt;
+                        if (advice is null && (result.IsStale || result.Rankings.Patch != _patch ||
+                            !MayhemAdviceViewModel.Fresh(checkedAt, DateTimeOffset.UtcNow)))
+                        {
                             throw new InvalidOperationException("排行未更新到当前游戏版本，请在排行榜重新读取后重开强化评级。");
+                        }
                         rankings = result.Rankings;
+                        if (advice is not null)
+                        {
+                            await PrepareAdviceAsync(api, advice, result, _patch, active);
+                        }
                     }
                     var matcher = new AugmentCardMatcher(rankings);
                     _selection = new AugmentSelectionTracker(matcher);
@@ -79,6 +124,12 @@ internal sealed class AugmentOverlaySession
                     do
                     {
                         active.ThrowIfCancellationRequested();
+                        var now = DateTimeOffset.UtcNow;
+                        if (advice is null && !MayhemAdviceViewModel.Fresh(checkedAt, now))
+                        {
+                            throw new InvalidOperationException("全局榜已过期，请重新读取。");
+                        }
+                        advice?.CheckFreshness(now);
                         var bounds = GameOverlayNative.ForegroundGame();
                         if (bounds is null)
                         {
@@ -94,10 +145,11 @@ internal sealed class AugmentOverlaySession
                         var cards = _selection.Update(frame);
                         if (cards.Count == 3)
                         {
-                            _window.ShowCards(bounds, frame, cards);
+                            advice?.ObserveCards(cards);
+                            _window.ShowCards(bounds, frame, cards, advice);
                             _observedBounds = bounds;
                             _model.AugmentOverlayStatus = cards.Any(x => x.IsPending) ? "强化评级：刷新中的卡片显示…，其他评级保持" :
-                                "强化评级：已显示3张卡片 · " + rankings.Patch + "全局榜";
+                                "强化评级：已显示3张卡片 · " + rankings.Patch + (advice is null ? " 全局榜" : " · " + advice.Status);
                         }
                         else
                         {
@@ -118,6 +170,8 @@ internal sealed class AugmentOverlaySession
                 finally
                 {
                     Hide();
+                    advice?.Stop();
+                    _patch = "";
                     _session.Dispose();
                     _session = null;
                 }

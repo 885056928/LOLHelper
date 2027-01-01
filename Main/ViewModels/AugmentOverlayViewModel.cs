@@ -25,14 +25,27 @@ public sealed class AugmentOverlayViewModel : ObservableObject
 
 public sealed class AugmentTierLabel : ObservableObject
 {
-    public AugmentTierLabel(double left, double top, string text)
+    public AugmentTierLabel(double left, double top, string text) : this(left, top, text, null, 76, 46)
     {
+    }
+
+    internal AugmentTierLabel(double left, double top, string text, MayhemOption? option, double width, double height)
+    {
+        _option = option;
+        _width = width;
+        _height = height;
         _left = left;
         _top = top;
         _text = text;
     }
 
     #region 属性
+    private MayhemOption? _option;
+    private double _width;
+    private double _height;
+    public double Width { get => _width; private set => Set(ref _width, value); }
+    public double Height { get => _height; private set => Set(ref _height, value); }
+    public MayhemOption? Option { get => _option; private set => Set(ref _option, value); }
     private double _left;
     private double _top;
     private string _text;
@@ -47,6 +60,9 @@ public sealed class AugmentTierLabel : ObservableObject
         if (Math.Abs(Left - value.Left) > 2) Left = value.Left;
         if (Math.Abs(Top - value.Top) > 2) Top = value.Top;
         Text = value.Text;
+        Option = value.Option;
+        Width = value.Width;
+        Height = value.Height;
     }
     #endregion
 }

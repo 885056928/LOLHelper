@@ -35,6 +35,12 @@ internal static class AugmentOverlayTests
         var hoverMatcher = new AugmentCardMatcher(rankings with { Augments = rankings.Augments.Append(new MayhemAugmentRanking(4, 1077, "灵魂虹吸", 3, 1)).ToArray() });
         var hoverFrame = frame with { Words = frame.Words.Append(new OcrWord("灵魂虹吸", 500, 360, 100, 22, 1)).ToArray() };
         SelfTests.Equal(hoverMatcher.FindSelection(hoverFrame).Count, 3, "悬停提示增加第四个标题不能让三卡评级消失");
+        var separated = hoverFrame with
+        {
+            Words = [.. hoverFrame.Words.Where(w => w.Text != "珠光护手"), new("珠光", 600, 274, 48, 23, 2),
+                new("扌", 648, 274, 9, 23, 2), new("户", 655, 274, 16, 23, 2), new("手", 672, 275, 24, 22, 2)]
+        };
+        SelfTests.Equal(hoverMatcher.FindSelection(separated)[1].Id, 1048, "中文 OCR 拆分左右偏旁仍能识别真实强化");
         var repeatedTitle = frame with { Words = frame.Words.Append(new OcrWord("玻璃大炮", 430, 400, 160, 36, 1)).ToArray() };
         SelfTests.Equal(matcher.FindSelection(repeatedTitle).Count, 3, "同名悬停标题不能替换卡片上的实际标题");
         SelfTests.Equal(matcher.FindSelection(repeatedTitle)[0].NameBounds.Top, 270d, "仍使用三卡所在行的位置");

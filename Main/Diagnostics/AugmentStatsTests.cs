@@ -40,6 +40,7 @@ internal static class AugmentStatsTests
         {
             GameId = i,
             StartedAt = match.StartedAt.AddHours(-i),
+            GameVersion = i <= 15 ? "16.21.1" : "16.20.1",
             Win = i % 4 < 2 || i % 7 == 0,
             AugmentIds = [ids[i % 6], ids[(i + 1) % 6], ids[(i + 2) % 6]]
         });
@@ -54,6 +55,7 @@ internal static class AugmentStatsTests
             await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
             SelfTests.Equal(model.Rows.Sum(x => x.Games.Count), 90, "最近三十局每局三组");
             SelfTests.Equal(model.Selected?.Rate, model.Rows.Max(x => x.Rate), "按胜率排序并联动战绩");
+            SelfTests.Equal(model.Selected?.PatchResults.Count, 2, "组合按所选范围分版本比较");
             PlayerAnalysisTests.Snapshot(window, "augment-stats");
         }
         finally
