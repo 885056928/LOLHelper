@@ -46,8 +46,32 @@ public sealed partial class LcuClient
             IsMayhemSelection = mayhem,
             ChampionId = championId,
             QueueId = (int)queue,
-            Position = LcuJson.Text(selfMember, "assignedPosition")
+            Position = LcuJson.Text(selfMember, "assignedPosition"),
+            // 选人时仅使用当前会话公开的英雄编号，不读取对方身份或补全隐藏名单。
+            EnemyChampionIds = LcuJson.Array(session.Value, "theirTeam")
+                .Select(p => LcuJson.OptionalStat(p, "championId") ?? 0).Where(id => id > 0).ToArray(),
+            BannedChampionIds = BannedChampions(session.Value)
         };
+    }
+
+    private static int[] BannedChampions(JsonElement session)
+    {
+        var bans = LcuJson.Get(session, "bans");
+        var ids = LcuJson.Array(bans, "myTeamBans").Concat(LcuJson.Array(bans, "theirTeamBans"))
+            .Where(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var id) && id > 0)
+            .Select(v => v.GetInt32()).ToHashSet();
+        foreach (var group in LcuJson.Array(session, "actions").Where(g => g.ValueKind == JsonValueKind.Array))
+        {
+            foreach (var action in group.EnumerateArray())
+            {
+                if (LcuJson.Text(action, "type") == "ban" && LcuJson.Get(action, "completed").ValueKind == JsonValueKind.True &&
+                    LcuJson.OptionalStat(action, "championId") is int id && id > 0)
+                {
+                    ids.Add(id);
+                }
+            }
+        }
+        return ids.Order().ToArray();
     }
 
     /// <summary>每个游戏版本至多每日联网检查一次；网络失败保留旧榜并明确标记，绝不把旧数据记成更新成功。</summary>

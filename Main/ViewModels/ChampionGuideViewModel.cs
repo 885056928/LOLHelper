@@ -4,12 +4,17 @@ using Main.Assets;
 
 namespace Main.ViewModels;
 
-public sealed class ChampionGuideViewModel : ObservableObject
+public sealed partial class ChampionGuideViewModel : ObservableObject
 {
     public ChampionGuideViewModel()
     {
         ToggleCommand = new RelayCommand(Toggle);
         RefreshCommand = new RelayCommand(Refresh);
+        MatchupCommand = new RelayCommand(ToggleMatchups);
+        ReloadMatchupsCommand = new RelayCommand(ReloadMatchups);
+        DetailCommand = new RelayCommand(RequestDetail);
+        ApplyRunesCommand = new RelayCommand(RequestApply);
+        RestoreRunesCommand = new RelayCommand(RequestRestore);
     }
 
     #region 属性
@@ -59,6 +64,7 @@ public sealed class ChampionGuideViewModel : ObservableObject
     #region 方法
     private void Toggle(object? parameter)
     {
+        IsMatchOpen = false;
         IsOpen = !IsOpen;
         Refresh(null);
     }
@@ -66,14 +72,24 @@ public sealed class ChampionGuideViewModel : ObservableObject
     private void Refresh(object? parameter)
     {
         _cancel?.Cancel();
-        _requested = IsOpen;
-        Build = null;
+        _requested = IsOpen || IsMatchOpen;
+        ClearMatchups();
+        _pendingRune = null;
+        SetBuild(null);
+        RuneMessage = "";
         Balance = "";
         Status = "等待读取当前选择…";
     }
 
-    internal async Task ObserveAsync(LcuClient api, MayhemSelectionSnapshot selection, CancellationToken token)
+    internal async Task ObserveAsync(LcuClient api, MayhemSelectionSnapshot selection, CancellationToken token,
+        PlayerProfile? owner = null, IReadOnlyList<MatchRecord>? history = null, string patch = "")
     {
+        if (_owner?.Puuid != owner?.Puuid || _patch != patch)
+        {
+            _owner = owner;
+            _patch = patch;
+            Refresh(null);
+        }
         var position = selection.Position.ToLowerInvariant();
         if (_queue != selection.QueueId || _assigned != position)
         {
@@ -94,16 +110,29 @@ public sealed class ChampionGuideViewModel : ObservableObject
             OnPropertyChanged(nameof(ChampionName));
             Refresh(null);
         }
-        if (!_requested)
+        ObserveDraft(selection, history);
+        if (!_requested && _pendingRune is null)
         {
             return;
         }
         await StopAsync();
+        _requested = false;
+        if (IsMatchOpen)
+        {
+            StartMatchups(api, token);
+            return;
+        }
         if (!IsOpen)
         {
             return;
         }
-        _requested = false;
+        if (_pendingRune is { } operation && _owner is not null)
+        {
+            _pendingRune = null;
+            _cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _load = WriteRunesAsync(api, _owner, selection, operation, _cancel.Token);
+            return;
+        }
         if (ChampionId <= 0)
         {
             Status = "选定英雄后自动读取，交换英雄时同步更新。";
@@ -134,8 +163,9 @@ public sealed class ChampionGuideViewModel : ObservableObject
         {
             var build = await api.GetChampionBuildAsync(champion, position, token);
             token.ThrowIfCancellationRequested();
-            Build = build;
-            Status = $"OP.GG {build.Patch} · {mode}{note}";
+            SetBuild(build);
+            Status = $"OP.GG {build.Patch} · {mode}{note}" +
+                (_patch.Length > 0 && build.Patch != _patch ? " · 版本不同，仅供参考" : "");
         }
         catch (Exception ex)
         {
@@ -185,6 +215,10 @@ public sealed class ChampionGuideViewModel : ObservableObject
     {
         await StopAsync();
         IsOpen = false;
+        IsMatchOpen = false;
+        _owner = null;
+        _patch = "";
+        ResetDraft();
         _queue = 0;
         _assigned = "";
         ChampionId = 0;

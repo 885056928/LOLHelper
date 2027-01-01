@@ -4,13 +4,19 @@
   <Window.CommandBindings><CommandBinding Command="ApplicationCommands.Close" Executed="OnCloseCommand" /></Window.CommandBindings>
   <Grid Background="{StaticResource AnalysisBackgroundBrush}"><Grid Margin="18,8,12,8"><Grid.RowDefinitions><RowDefinition Height="30" /><RowDefinition Height="*" /><RowDefinition Height="24" /></Grid.RowDefinitions>
     <DockPanel Margin="0,0,6,4"><Button Content="刷新数据" DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Padding="10,3" FontSize="12" />
+      <Button Content="对位与阵容" DockPanel.Dock="Right" Visibility="{Binding IsInChampionSelect, Converter={StaticResource BoolVisibility}}" Command="{Binding Guide.MatchupCommand}" Padding="10,3" Margin="0,0,8,0" FontSize="12" />
       <Button Content="出装与符文" DockPanel.Dock="Right" Visibility="{Binding IsInChampionSelect, Converter={StaticResource BoolVisibility}}" Command="{Binding Guide.ToggleCommand}" Padding="10,3" Margin="0,0,8,0" FontSize="12" />
       <TextBlock DockPanel.Dock="Right" Text="读取中…" Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="8,0" /><TextBlock Text="{Binding PhaseText}" Foreground="{StaticResource PrimaryBrush}" FontSize="12" Margin="0,0,12,0" /><TextBlock Text="{Binding Notice}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notice}" AutomationProperties.LiveSetting="Polite" /></DockPanel>
     <views:AnalysisView Grid.Row="1" />
-    <Border Grid.Row="1" Width="510" HorizontalAlignment="Right" Margin="0,0,6,0" Padding="14,8"
+    <views:MatchupView Grid.Row="1" Width="812" HorizontalAlignment="Right" Margin="0,0,6,0"
+                       DataContext="{Binding Guide}" Visibility="{Binding IsMatchOpen, Converter={StaticResource BoolVisibility}}" />
+    <Border Grid.Row="1" Width="550" HorizontalAlignment="Right" Margin="0,0,6,0" Padding="14,8"
             Style="{StaticResource Panel}" BorderBrush="{StaticResource PrimaryBrush}" DataContext="{Binding Guide}"
             Visibility="{Binding IsOpen, Converter={StaticResource BoolVisibility}}">
       <DockPanel>
+        <DockPanel.Resources>
+          <Style TargetType="ComboBox" BasedOn="{StaticResource HistoryFilterBox}"><Setter Property="Height" Value="29" /></Style>
+        </DockPanel.Resources>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
           <views:GameIcon IconId="{Binding ChampionId}" Width="32" Height="32" Margin="0,0,10,0" />
           <Button DockPanel.Dock="Right" Command="{Binding ToggleCommand}" Content="收起" FontSize="12" Padding="10,4" Margin="6,0,0,0" />
@@ -20,7 +26,17 @@
           <TextBlock Text="{Binding ChampionName}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Caption}" Margin="0,0,0,4" TextWrapping="Wrap" />
-        <TextBlock DockPanel.Dock="Bottom" Text="各项按场次推荐  ·  悬停查看说明  ·  不修改客户端" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <Button DockPanel.Dock="Right" Content="恢复上次" FontSize="12" Padding="9,4" Margin="6,0,0,0"
+                  IsEnabled="{Binding CanRestoreRunes}" Command="{Binding RestoreRunesCommand}" ToolTip="恢复助手页上一次配置并切回原活动页，首次创建时保留新页" />
+          <Button DockPanel.Dock="Right" Content="应用到专页" Foreground="{StaticResource PrimaryBrush}" FontSize="12" Padding="9,4"
+                  IsEnabled="{Binding CanApplyRunes}" Command="{Binding ApplyRunesCommand}" ToolTip="手动备份并应用下方完整符文。首次使用需要空余页，无法核对版本或槽位时仅供查看。" />
+          <ComboBox Width="126" ItemsSource="{Binding CoreNames}" SelectedIndex="{Binding CoreIndex}" AutomationProperties.Name="核心装备方案" />
+          <ComboBox Width="126" HorizontalAlignment="Left" Margin="8,0,0,0" ItemsSource="{Binding RuneNames}" SelectedIndex="{Binding RuneIndex}"
+                    IsEnabled="{Binding CanChangeRunes}" AutomationProperties.Name="符文方案" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding RuneMessage}" Style="{StaticResource Caption}" Foreground="{StaticResource WarningBrush}" TextWrapping="Wrap" />
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding RuneHint}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
             <TextBlock Text="{Binding Balance}" Foreground="{StaticResource WarningBrush}" FontSize="13" TextWrapping="Wrap" Margin="0,1,0,3">
@@ -28,7 +44,7 @@
                 <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
               </Style></TextBlock.Style>
             </TextBlock>
-            <ItemsControl ItemsSource="{Binding Build.Rows}">
+            <ItemsControl ItemsSource="{Binding GuideRows}">
               <ItemsControl.ItemTemplate><DataTemplate>
                 <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,1">
                   <DockPanel>

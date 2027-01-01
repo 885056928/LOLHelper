@@ -45,6 +45,8 @@ public sealed record MayhemSelectionSnapshot(IReadOnlyList<RosterMember> Roster,
 {
     public int QueueId { get; init; }
     public string Position { get; init; } = "";
+    public IReadOnlyList<int> EnemyChampionIds { get; init; } = [];
+    public IReadOnlyList<int> BannedChampionIds { get; init; } = [];
     public bool IsMayhemSelection { get; init; }
     public int ChampionId { get; init; }
 }

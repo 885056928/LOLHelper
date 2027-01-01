@@ -483,7 +483,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var selection = await _api.GetMayhemSelectionAsync(_profile!, token);
             roster = selection.Roster;
-            await Guide.ObserveAsync(_api, selection, token);
+            await Guide.ObserveAsync(_api, selection, token, _profile, PersonalMatches, ObservedPatch);
             await ObserveMayhemRankingsAsync(_api, selection.IsMayhemSelection, selection.ChampionId, token);
         }
         else
@@ -821,6 +821,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void NotifyPersonalSummary(long? selectedGameId = null)
     {
         MayhemAdvice?.UpdateHistory(PersonalMatches);
+        Guide.RefreshPool();
         OnPropertyChanged(nameof(LatestMatches));
         OnPropertyChanged(nameof(PersonalKda));
         OnPropertyChanged(nameof(PersonalResults));

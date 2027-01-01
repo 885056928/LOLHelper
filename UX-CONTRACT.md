@@ -15,6 +15,8 @@
 | 窗口外观 | Theme.xaml / WindowTitleBar / WindowChrome | 全部窗口复用深蓝青绿主题与圆角标题栏；置顶、最小化、最大化/还原、关闭有中文工具提示与自动化名称，关闭经过宿主既有清理；图文导航保留 Tab 与按钮键盘语义 |
 | 选人分析窗口 | IsAnalysisAvailable / ShowAnalysisEnemies / MainWindow / AnalysisWindow | 选人自动打开并只显示五位队友；GameStart/InProgress/Reconnect 保留同一窗口并显示双方，结算/大厅/断连关闭，主窗口退出一并关闭。选人窗口默认540高，双队默认940高，只在单双队布局变化时调节；正常游戏阶段不覆盖用户调整。手动关闭后在上述阶段可重开，共享既有监控，不另发轮询 |
 | 战绩选择与分页 | PersonalPageMatches / PersonalMatchList / SelectedPersonalMatch；Views/MatchHistoryView | 个人页保留当前查询范围内全部返回记录，每页10条全部可见，禁用列表横纵滚动并按空间适配，显示总数和页码，首末页禁用对应按钮；翻页选中该页第一局，点击/方向键选择后右侧读取全员，当前及隐藏页刷新按 GameId 保留选择并定位所属页，已移除场次回到第一页，空数据清除选择；分析视图改用上下两队玩家卡片，每卡独立六局分页查看全部最近十五局，末页显示实际条数；默认窗口每卡六局完整可见，较矮窗口仅卡片战绩区滚动 |
+| 选人对位与阵容 | AnalysisWindow / MatchupView / ChampionGuideViewModel | 只看本次选人公开英雄。切换我方与敌方查询对象时统一为我方视角，列表和详情固定同一版本。阵容计数显示技能覆盖，个人英雄池仅列出本分路已使用且客户端允许的未选未禁英雄。 |
+| 出装、符文与恢复 | ChampionGuideViewModel / LcuClient.ChampionGuide / LcuClient.RunePages | 核心装备独立切换，主副系与碎片整套预览。手动应用前按账号备份并复核选人状态、符文槽位和专页归属，禁止覆盖普通页。仅在仍可核对当前状态时恢复，未确认的写入不自动重试。 |
 | 队伍选择 | SelectPlayerCommand | 选择玩家只高亮卡片边框和右上角标，不修改客户端；卡片战绩行打开复用的历史全员详情 |
 | 历史全员详情 | MatchDetailsViewModel / MatchTeamViewModel / MatchDetailsView / MatchDetailsWindow | 个人页右侧与分析页独立窗口共享分组视图，队伍和玩家行均分剩余高度，表格铺满可用宽度，全部玩家与字段在单行内适配，无横纵滚动条；读取所选 GameId，按参与者编号归属身份与配置，依真实 TeamId 分组并优先本人队伍，不固定双方各五人；未知或冲突胜负不猜测，金币有缺失不显示伪造汇总。个人页立即撤下旧内容并取消、等待旧请求，失败可重新读取，账号切换/退出等待释放；独立窗口保留关闭/Esc 生命周期 |
 | 助手设置 | SettingsWindow / SettingsViewModel / MatchHistoryDatabase | 侧栏开关即时保存，设置页显式保存开关、两组评分权重和 AI 地址及模型。玩家备注按账号搜索和编辑，导入需确认，冲突保留本地备注。只读诊断不触发回放。 |

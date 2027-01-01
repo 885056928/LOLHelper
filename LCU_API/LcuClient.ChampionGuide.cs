@@ -5,7 +5,13 @@ using System.Text.RegularExpressions;
 namespace LCU_API;
 
 public sealed record GuideRow(string Label, string Category, int[] Ids, string Sample);
-public sealed record ChampionBuild(string Patch, IReadOnlyList<GuideRow> Rows, string SkillOrder);
+public sealed record RuneSetup(int PrimaryStyleId, int SubStyleId, int[] Perks);
+public sealed record RuneChoice(GuideRow[] Rows, RuneSetup? Setup);
+public sealed record ChampionBuild(string Patch, IReadOnlyList<GuideRow> Rows, string SkillOrder)
+{
+    public IReadOnlyList<GuideRow> CoreChoices { get; init; } = [];
+    public IReadOnlyList<RuneChoice> RuneChoices { get; init; } = [];
+}
 public sealed record AramBalance(string Patch, string Adjustments);
 
 public sealed partial class LcuClient
@@ -33,32 +39,21 @@ public sealed partial class LcuClient
         }
 
         var rows = new List<GuideRow>();
-        void AddRow(string label, string category, JsonElement build, string field = "ids")
+        var cores = PopularEntries(data, "core_items").Select(x => ReadRow("核心装备", "items", x))
+            .OfType<GuideRow>().DistinctBy(r => string.Join(',', r.Ids)).Take(5).ToArray();
+        var runes = PopularEntries(data, "runes").Select(ReadRunes).OfType<RuneChoice>()
+            .DistinctBy(r => string.Join(',', r.Rows.SelectMany(row => row.Ids))).Take(5).ToArray();
+        rows.AddRange(new[]
         {
-            // 起始装备及属性碎片允许重复，同一套符文的主系、副系和碎片不可分别拼接。
-            var ids = LcuJson.Array(build, field);
-            if (ids.Length == 0 || ids.Any(x => x.ValueKind != JsonValueKind.Number || !x.TryGetInt32(out var id) || id <= 0))
-            {
-                return;
-            }
-            var play = LcuJson.Number(build, "play");
-            var win = LcuJson.OptionalStat(build, "win");
-            var sample = $"{play:N0} 场";
-            if (win.HasValue && win <= play)
-            {
-                sample += $"  ·  胜率 {100d * win.Value / play:0.#}%";
-            }
-            rows.Add(new GuideRow(label, category, ids.Select(x => x.GetInt32()).ToArray(), sample));
+            ReadRow("召唤师技能", "summoner-spells", PopularBuild(data, "summoner_spells")),
+            ReadRow("出门装", "items", PopularBuild(data, "starter_items")),
+            cores.FirstOrDefault(),
+            ReadRow("鞋子", "items", PopularBuild(data, "boots"))
+        }.OfType<GuideRow>());
+        if (runes.Length > 0)
+        {
+            rows.AddRange(runes[0].Rows);
         }
-
-        AddRow("召唤师技能", "summoner-spells", PopularBuild(data, "summoner_spells"));
-        AddRow("出门装", "items", PopularBuild(data, "starter_items"));
-        AddRow("核心装备", "items", PopularBuild(data, "core_items"));
-        AddRow("鞋子", "items", PopularBuild(data, "boots"));
-        var runes = PopularBuild(data, "runes");
-        AddRow("主系符文", "runes", runes, "primary_rune_ids");
-        AddRow("副系符文", "runes", runes, "secondary_rune_ids");
-        AddRow("属性碎片", "runes", runes, "stat_mod_ids");
         var skills = LcuJson.Array(PopularBuild(data, "skills"), "order");
         var order = skills.Length > 0 && skills.All(x => x.ValueKind == JsonValueKind.String && x.GetString() is "Q" or "W" or "E" or "R")
             ? string.Join("  ", skills.Select(x => x.GetString())) : "暂无样本";
@@ -66,13 +61,52 @@ public sealed partial class LcuClient
         {
             throw new InvalidDataException("该分路暂无可用出装或符文样本。");
         }
-        return new ChampionBuild(patch, rows, order);
+        return new ChampionBuild(patch, rows, order) { CoreChoices = cores, RuneChoices = runes };
+    }
+
+    private static IEnumerable<JsonElement> PopularEntries(JsonElement data, string category)
+    {
+        return LcuJson.Array(data, category).Where(x => LcuJson.Number(x, "play") > 0)
+            .OrderByDescending(x => LcuJson.Number(x, "play"));
     }
 
     private static JsonElement PopularBuild(JsonElement data, string category)
     {
-        return LcuJson.Array(data, category).Where(x => LcuJson.Number(x, "play") > 0)
-            .OrderByDescending(x => LcuJson.Number(x, "play")).FirstOrDefault();
+        return PopularEntries(data, category).FirstOrDefault();
+    }
+
+    private static GuideRow? ReadRow(string label, string category, JsonElement build, string field = "ids")
+    {
+        var ids = LcuJson.Array(build, field);
+        if (ids.Length == 0 || ids.Any(x => x.ValueKind != JsonValueKind.Number || !x.TryGetInt32(out var id) || id <= 0))
+        {
+            return null;
+        }
+        var play = LcuJson.Number(build, "play");
+        var win = LcuJson.OptionalStat(build, "win");
+        var sample = $"{play:N0} 场";
+        if (win.HasValue && win <= play)
+        {
+            sample += $"  ·  胜率 {100d * win.Value / play:0.#}%";
+        }
+        return new GuideRow(label, category, ids.Select(x => x.GetInt32()).ToArray(), sample);
+    }
+
+    private static RuneChoice? ReadRunes(JsonElement build)
+    {
+        // 同一条样本的九项作为整体切换，属性碎片允许重复。系别缺失时仍能查看，但不允许写入。
+        var primary = ReadRow("主系符文", "runes", build, "primary_rune_ids");
+        var secondary = ReadRow("副系符文", "runes", build, "secondary_rune_ids");
+        var shards = ReadRow("属性碎片", "runes", build, "stat_mod_ids");
+        if (primary?.Ids.Length != 4 || secondary?.Ids.Length != 2 || shards?.Ids.Length != 3)
+        {
+            return null;
+        }
+        var first = LcuJson.OptionalStat(build, "primary_page_id") ?? 0;
+        var second = LcuJson.OptionalStat(build, "secondary_page_id") ?? 0;
+        var setup = first > 0 && second > 0 && first != second
+            ? new RuneSetup(first, second, [.. primary.Ids, .. secondary.Ids, .. shards.Ids]) : null;
+        return new RuneChoice([primary, secondary, shards], setup);
     }
 
     /// <summary>极地大乱斗整表按客户端连接复用，避免每次交换英雄重新下载。</summary>
