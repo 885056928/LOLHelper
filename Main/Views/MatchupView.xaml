@@ -14,6 +14,8 @@
     <DockPanel>
       <DockPanel DockPanel.Dock="Top">
         <Button DockPanel.Dock="Right" Content="收起" Command="{Binding MatchupCommand}" Padding="10,4" FontSize="12" Margin="6,0,0,0" />
+        <Button DockPanel.Dock="Right" Content="队伍 AI 分析" IsEnabled="{Binding HasDraft}" Click="OnDraftAdvice"
+                Padding="10,4" FontSize="12" Margin="6,0,0,0" ToolTip="先预览当前公开阵容，再选择是否生成点评" />
         <Button DockPanel.Dock="Right" Content="刷新" Command="{Binding ReloadMatchupsCommand}" Padding="10,4" FontSize="12" />
         <TextBlock Text="对位与阵容" FontSize="16" FontWeight="SemiBold" Margin="0,0,14,0" />
         <TextBlock Text="{Binding MatchStatus}" Foreground="{StaticResource PrimaryBrush}" FontSize="13" ToolTip="{Binding MatchStatus}" TextTrimming="CharacterEllipsis" />

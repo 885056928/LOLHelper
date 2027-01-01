@@ -42,6 +42,7 @@ public sealed partial class MainViewModel : ObservableObject
     private LcuEventListener? _events;
     public ChampionGuideViewModel Guide { get; } = new();
     internal event EventHandler? HistoryAccountChanging;
+    internal ReviewCache AdviceCache { get; } = new();
     private readonly ReadyCheckAcceptanceState _acceptance = new();
     private readonly AutoMatchmakingState _autoMatchmaking = new();
     private readonly AutoHonorState _autoHonor = new();
@@ -874,6 +875,13 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(PersonalPageSummary));
         OnPropertyChanged(nameof(CanPreviousPersonalPage));
         OnPropertyChanged(nameof(CanNextPersonalPage));
+    }
+
+    internal ReviewAdviceViewModel CreateDraftAdvice()
+    {
+        var model = new ReviewAdviceViewModel(ReviewScope.Draft, Preferences, AdviceCache, _demo);
+        model.SetFacts(_profile?.Puuid ?? "", Guide.DraftFacts);
+        return model;
     }
 
     private void NotifyTeamLabels()

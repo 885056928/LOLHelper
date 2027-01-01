@@ -30,8 +30,9 @@ internal sealed class AdvancedHistoryViewModel : ObservableObject
         Title = demo ? "演示 · 高级查询" : "高级查询";
         _history = history.Where(m => m.GameId > 0).OrderByDescending(m => m.StartedAt)
             .ThenByDescending(m => m.GameId).DistinctBy(m => m.GameId).ToArray();
-        Modes = ["全部模式", .. _history.Select(m => m.Mode).Distinct().Order()];
+        Modes = ["全部模式", HistoryCriteria.Ranked, .. _history.Select(m => m.Mode).Distinct().Order()];
         Lanes = PersonalStatsViewModel.Lanes.Prepend(("", "全部分路")).ToDictionary(x => x.Item1, x => x.Item2);
+        ParseCommand = new RelayCommand(ParseQuery);
         ApplyCommand = new RelayCommand(Apply);
         ResetCommand = new RelayCommand(Reset);
         SelectAllyCommand = new RelayCommand(SelectAlly);
@@ -57,6 +58,8 @@ internal sealed class AdvancedHistoryViewModel : ObservableObject
     private string _status = "";
     private string _error = "";
 
+    private string _query = "";
+    public string Query { get => _query; set => Set(ref _query, value); }
     public string Title { get; }
     public IReadOnlyList<string> Modes { get; }
     public IReadOnlyList<string> Results { get; } = ["全部结果", "胜", "负", "未知"];
@@ -85,6 +88,7 @@ internal sealed class AdvancedHistoryViewModel : ObservableObject
     #endregion
 
     #region 命令
+    public ICommand ParseCommand { get; }
     public ICommand ApplyCommand { get; }
     public ICommand ResetCommand { get; }
     public ICommand SelectAllyCommand { get; }
@@ -124,8 +128,23 @@ internal sealed class AdvancedHistoryViewModel : ObservableObject
         Apply(null);
     }
 
+    private void ParseQuery(object? parameter)
+    {
+        var today = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).Date);
+        var result = HistoryQuery.Parse(Query, Modes, today);
+        if (result.Criteria is null)
+        {
+            Error = result.Message;
+            return;
+        }
+        Criteria = result.Criteria;
+        OnPropertyChanged(nameof(Criteria));
+        Error = "已填入条件，核对后点击查询。";
+    }
+
     private void Reset(object? parameter)
     {
+        Query = "";
         Criteria = new HistoryCriteria();
         OnPropertyChanged(nameof(Criteria));
         PlayerSearch = "";
@@ -160,7 +179,9 @@ internal sealed class AdvancedHistoryViewModel : ObservableObject
             Error += " 已保留上次结果。";
             return;
         }
-        var games = _history.Where(m => Criteria.Matches(m, _rosters.GetValueOrDefault(m.GameId) ?? [], _settings)).ToArray();
+        // 先截取最近 N 局再应用筛选，避免把“最近 N 局中”变成“最近 N 条命中结果”。
+        var source = Criteria.Limit is int limit ? _history.Where(m => m.StartedAt != DateTimeOffset.MinValue).Take(limit) : _history;
+        var games = source.Where(m => Criteria.Matches(m, _rosters.GetValueOrDefault(m.GameId) ?? [], _settings)).ToArray();
         Games = games;
         var stats = new PerformanceGroup("查询结果", games, _history.Length);
         Summary = $"命中 {stats.Count} / {_history.Length} 局      {stats.Results}      胜率 {stats.RateText}      KDA {stats.Kda}";

@@ -58,6 +58,18 @@
     </DockPanel>
     <Border Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource Panel}" Padding="14,12,9,12">
       <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+          <TextBlock Text="自然语言查询 · 本机解析" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" />
+          <DockPanel Margin="0,6,0,0">
+            <Button DockPanel.Dock="Right" Content="填入条件" Command="{Binding ParseCommand}" Padding="8,3" FontSize="12" Margin="0,0,5,5"
+                    ToolTip="成功后替换下方筛选，核对后再查询" />
+            <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" MaxLength="160" AutomationProperties.Name="自然语言查询">
+              <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding ParseCommand}" /></TextBox.InputBindings>
+            </TextBox>
+          </DockPanel>
+          <TextBlock Text="例如  最近100局死亡超过10次但获胜" Style="{StaticResource Caption}"
+                     ToolTip="也可以输入「最近30天我使用亚索获胜的排位」「我玩辅助，对面有德莱文」「我跟小明遇到过多少次」" />
+        </StackPanel>
         <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,9,0,0">
           <Button Content="重置" Command="{Binding ResetCommand}" Padding="8,6" Margin="0,0,5,0" />
           <Button Content="查询" IsDefault="True" Command="{Binding ApplyCommand}" Foreground="{StaticResource PrimaryBrush}" Padding="8,6" Margin="0,0,5,0" />
@@ -70,6 +82,12 @@
               <ComboBox ItemsSource="{Binding DataContext.Results, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Result}" />
               <ComboBox ItemsSource="{Binding DataContext.Lanes, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Lane}" />
               <ComboBox ItemsSource="{Binding DataContext.Awards, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Award}" ToolTip="按已保存的评分权重计算本地 MVP / SVP" />
+            </UniformGrid>
+            <UniformGrid Columns="2">
+              <TextBlock Text="最近局数（先截取）" Style="{StaticResource Label}" />
+              <TextBlock Text="遇到玩家（任一方）" Style="{StaticResource Label}" />
+              <TextBox Text="{Binding Recent, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="最近局数" />
+              <TextBox Text="{Binding Encounter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="遇到玩家" />
             </UniformGrid>
             <TextBlock Text="本人英雄 / 装备 / 强化 · 多项用空格分隔" Style="{StaticResource Label}" />
             <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="本人英雄、装备或强化" />

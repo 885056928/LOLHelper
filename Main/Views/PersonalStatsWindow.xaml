@@ -153,6 +153,7 @@
       </DockPanel>
     </Border>
     <DockPanel Grid.Row="4" Grid.ColumnSpan="3" Margin="0,10,0,0">
+      <Button DockPanel.Dock="Right" Content="多局 AI 分析" Click="OnTrendAdvice" Padding="12,5" Margin="8,0" ToolTip="按当前筛选预览最近最多 20 局的匿名统计" />
       <Button DockPanel.Dock="Right" Content="关闭" Click="OnClose" Padding="16,5" />
       <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="8,0" />
       <TextBlock Text="按本地已知胜负计算胜率。悬停查看样本，点击趋势图可定位到对应战绩。" Style="{StaticResource Caption}" />

@@ -13,7 +13,6 @@ public partial class MatchReviewWindow : Window
         InitializeComponent();
         DataContext = _model = new MatchReviewViewModel(details);
         Loaded += OnLoaded;
-        Endpoint.TextChanged += (_, _) => KeyBox.Clear();
         Closing += OnClosing;
     }
 
@@ -76,7 +75,7 @@ public partial class MatchReviewWindow : Window
 
     private async void OnGenerate(object sender, RoutedEventArgs e)
     {
-        await RunAsync(token => _model.GenerateAsync(KeyBox.Password, token));
+        await RunAsync(token => _model.GenerateAsync(Advice.Key, token));
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> start)
@@ -138,7 +137,7 @@ public partial class MatchReviewWindow : Window
             return;
         }
         _closing = true;
-        KeyBox.Clear();
+        Advice.ClearKey();
         try
         {
             _request?.Cancel();

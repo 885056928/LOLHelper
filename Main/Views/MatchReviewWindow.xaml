@@ -107,36 +107,8 @@
           </DockPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,6,0">
-              <StackPanel Visibility="{Binding IsChecked, ElementName=AiToggle, Converter={StaticResource Visible}}">
-                <StackPanel IsEnabled="{Binding Idle}">
-                  <TextBlock Text="兼容 Chat Completions 的服务地址" Style="{StaticResource Caption}" />
-                  <TextBox x:Name="Endpoint" Text="{Binding Endpoint, UpdateSourceTrigger=PropertyChanged}" Padding="7,5" Margin="0,4,0,6"
-                           AutomationProperties.Name="服务地址" ToolTip="填写 HTTPS 基础地址（含 /v1）或完整接口地址，本机可使用 HTTP" />
-                  <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="8" /><ColumnDefinition /></Grid.ColumnDefinitions>
-                    <StackPanel>
-                      <TextBlock Text="模型名称" Style="{StaticResource Caption}" />
-                      <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" Height="30" Padding="6,4" AutomationProperties.Name="模型名称" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                      <TextBlock Text="密钥（按需）" Style="{StaticResource Caption}" />
-                      <PasswordBox x:Name="KeyBox" Height="30" Margin="0,4,0,0" Padding="6,4" Background="{StaticResource BackgroundBrush}"
-                                   Foreground="{StaticResource TextBrush}" BorderBrush="{StaticResource BorderBrush}" AutomationProperties.Name="接口密钥" />
-                    </StackPanel>
-                  </Grid>
-                </StackPanel>
-                <TextBlock Text="点击生成会将下方复盘依据发送到所填服务，可能产生费用。密钥和点评不写入磁盘。" Style="{StaticResource Caption}" Margin="0,8" />
-                <Button Content="生成 AI 点评" Click="OnGenerate" IsEnabled="{Binding CanGenerate}" Padding="8,6" Foreground="{StaticResource PrimaryBrush}" />
-                <TextBlock Text="{Binding AiStatus}" Style="{StaticResource Caption}" Margin="0,6" AutomationProperties.LiveSetting="Polite" />
-                <ItemsControl ItemsSource="{Binding Comments}">
-                  <ItemsControl.ItemTemplate><DataTemplate>
-                    <StackPanel Margin="0,0,0,12">
-                      <TextBlock Text="{Binding Fact}" Style="{StaticResource Caption}" Foreground="{StaticResource PrimaryBrush}" />
-                      <TextBlock Text="{Binding Advice}" Style="{StaticResource Line}" Margin="0,4,0,0" />
-                    </StackPanel>
-                  </DataTemplate></ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
+              <views:ReviewAdvicePanel x:Name="Advice" Generate="OnGenerate"
+                  Visibility="{Binding IsChecked, ElementName=AiToggle, Converter={StaticResource Visible}}" />
               <DockPanel Margin="0,6,0,4" ToolTip="{Binding Score.Hint}">
                 <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ScoreModes}" SelectedItem="{Binding ScoreMode}"
                           Width="126" Height="30" AutomationProperties.Name="复盘评分模式" />

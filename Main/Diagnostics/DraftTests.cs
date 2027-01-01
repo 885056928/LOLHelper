@@ -40,6 +40,9 @@ internal static class DraftTests
 
         guide.MatchupCommand.Execute(null);
         await Observe();
+        var preview = main.CreateDraftAdvice();
+        SelfTests.Equal(!preview.CanGenerate && preview.Facts.Any(f => f.StartsWith("敌方 · ")) &&
+            !preview.Facts.Any(f => f.Contains(Owner.Puuid)), true, "演示选人仅预览公开英雄，不含账号身份");
         SelfTests.Equal(guide.MatchRows.Select(r => r.Id).SequenceEqual([99, 1, 17]) &&
             guide.MatchRows[1].Games == 1000 && guide.MatchRows[1].Rate == 40 && guide.MatchRows[^1].Small, true, "当前英雄视角、低样本后排、异常样本排除");
         guide.Target = 157;

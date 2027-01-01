@@ -120,6 +120,10 @@ internal static class MatchReviewTests
             model.Selected = model.Players[1];
             SelfTests.Equal(model.Events.Count, 2, "切换英雄重算阵亡记录");
             SelfTests.Equal(model.Facts.Any(x => x.Contains("private") || x.Contains("9876543210")), false, "模型事实不含玩家或场次标识");
+            var evidence = model.Events.Last();
+            model.Category = "装备";
+            model.LocateEvidenceCommand!.Execute(evidence);
+            SelfTests.Equal(model.SelectedEvent, evidence, "引用定位到同一事件，切换不兼容筛选");
             await VerifyModelCancellationAsync(model.Facts, mock);
             var comments = await ReviewAiClient.GenerateAsync("https://example.invalid/v1", "test-model", "fixture",
                 model.Facts, default, mock);
@@ -134,10 +138,51 @@ internal static class MatchReviewTests
             {
                 SelfTests.Equal(mock.Reviews, 1, "无效配置不发请求");
             }
+            await CheckEvidenceAsync(details, mock);
         }
         finally
         {
             File.Delete(file);
+        }
+    }
+
+    private static async Task CheckEvidenceAsync(MatchDetailsViewModel details, Fixture mock)
+    {
+        var window = new MatchReviewWindow(details) { Title = "离线自检 · AI 引用定位", Width = 960, Height = 650, ShowActivated = false };
+        var model = (MatchReviewViewModel)window.DataContext;
+        var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(model.Idle) && model.Idle)
+            {
+                loaded.TrySetResult();
+            }
+        };
+        try
+        {
+            window.Show();
+            await loaded.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            model.Endpoint = "https://example.invalid/v1";
+            model.Model = "test-model";
+            ((CheckBox)window.FindName("AiToggle")).IsChecked = true;
+            mock.EvidenceNumber = model.Facts.ToList().FindIndex(x => x.Contains(" 阵亡 · ")) + 1;
+            SelfTests.Equal(mock.EvidenceNumber > 0, true, "阵亡已纳入复盘依据");
+            model.Category = "装备";
+            await model.GenerateAsync("fixture", default, mock);
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            var panel = (ReviewAdvicePanel)window.FindName("Advice");
+            var list = (ItemsControl)panel.FindName("CommentList");
+            var container = list.ItemContainerGenerator.ContainerFromIndex(0);
+            var stack = (StackPanel)System.Windows.Media.VisualTreeHelper.GetChild(container, 0);
+            var button = (Button)stack.Children[0];
+            button.Command.Execute(button.CommandParameter);
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            SelfTests.Equal(model.SelectedEvent?.Time == 330000 && model.Category == "阵亡", true, "点击 AI 引用同步筛选与事件");
+            PlayerAnalysisTests.Snapshot(window, "review-evidence");
+        }
+        finally
+        {
+            window.Close();
         }
     }
 
@@ -312,6 +357,7 @@ internal static class MatchReviewTests
         public bool OtherAccount { get; set; }
         public int Authorizations { get; private set; }
         public int Reviews { get; private set; }
+        public int EvidenceNumber { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -328,7 +374,9 @@ internal static class MatchReviewTests
                 SelfTests.Equal(json.Contains("private") || json.Contains("9876543210"), false, "不发送原始身份信息");
                 content = JsonSerializer.Serialize(new { choices = new[] { new { message = new
                 {
-                    content = """
+                    content = EvidenceNumber > 0
+                        ? JsonSerializer.Serialize(new { reviews = new[] { new { fact = EvidenceNumber, advice = "回看进场前的队友位置。" } } })
+                        : """
                         {"reviews":[{"fact":9,"advice":"捏造击杀 99 次"},{"fact":999,"advice":"越界"},
                         {"fact":1,"advice":"回看进场前的队友位置。"},{"fact":1,"advice":"重复"}]}
                         """

@@ -11,6 +11,7 @@ public sealed record GoldPoint(int Time, long Blue, long Red)
 
 public sealed record ReviewEvent(int Time, string Category, string Text, string Detail = "", int ItemId = 0, bool Related = false)
 {
+    internal double Importance { get; init; }
     public DeathInfo? Death { get; init; }
     public string FightResult { get; init; } = "";
     public string Stamp => TimelineAnalysis.Clock(Time);
@@ -99,7 +100,11 @@ internal static partial class TimelineAnalysis
                     var text = e.Kind == "ELITE_MONSTER_KILL" ? $"{side}取得{objective}" :
                         $"{side}{Lane(e.Lane)}{objective}被摧毁";
                     var resource = new ReviewEvent(e.Time, "资源", text, e.Actor > 0 ? Name(e.Actor) : "",
-                        Related: mine || e.Assists.Contains(selected));
+                        Related: mine || e.Assists.Contains(selected))
+                    {
+                        Importance = e.Detail is "BARON_NASHOR" or "ELDER_DRAGON" ? 8 :
+                            e.Kind == "TURRET_PLATE_DESTROYED" ? 0 : 2
+                    };
                     resources.Add(resource);
                     result.Add(resource);
                     break;
@@ -270,7 +275,7 @@ internal static partial class TimelineAnalysis
             var detail = Exchanges(kills.Where(k => k.Time > start.Time && k.Time <= end.Time), members);
             var objectives = resources.Where(r => r.Time > start.Time && r.Time <= end.Time).Select(r => r.Text);
             rows.Add(new ReviewEvent(start.Time, "转折", $"至 {Clock(end.Time)} · {(swing > 0 ? "蓝方" : "红方")}相对经济提升 {Math.Abs(swing):N0}",
-                string.Join("    ", new[] { detail }.Concat(objectives))));
+                string.Join("    ", new[] { detail }.Concat(objectives))) { Importance = Math.Abs(swing) });
         }
     }
 

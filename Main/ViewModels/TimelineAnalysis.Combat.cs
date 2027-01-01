@@ -97,7 +97,7 @@ internal static partial class TimelineAnalysis
             lines.AddRange(resources.Where(r => r.Time > end && r.Time - end <= AfterFight)
                 .Select(r => $"战后 {r.Stamp} {r.Text}"));
             rows.Add(new ReviewEvent(start, "团战", $"至 {Clock(end)} · 己方交换{result} · {Exchanges(fight, members)}",
-                string.Join("\n", lines), Related: involved) { FightResult = result });
+                string.Join("\n", lines), Related: involved) { FightResult = result, Importance = fight.Count });
         }
     }
 
@@ -166,16 +166,22 @@ internal static partial class TimelineAnalysis
             tags.Add(opponents > 1 ? "多人参与" : opponents == 1 ? "单人参与" : "来源未明");
         }
         var changes = new List<string>();
+        var lost = 0;
         foreach (var e in data.Events.Where(e => e.Time > death.Time && e.Time - death.Time <= Minute &&
             e.Kind is "ELITE_MONSTER_KILL" or "BUILDING_KILL" or "TURRET_PLATE_DESTROYED"))
         {
             var winner = ObjectiveWinner(e, members);
             var outcome = !knownSide || winner == 0 ? "归属未知 " : winner == player.TeamId ? "取得" : "丢失";
+            if (knownSide && winner != 0 && winner != player.TeamId)
+            {
+                lost += e.Detail is "BARON_NASHOR" or "ELDER_DRAGON" ? 3 : 1;
+            }
             changes.Add($"{Clock(e.Time)} {outcome}{Lane(e.Lane)}{Objective(e)}");
         }
         details.Add("随后 60 秒 · " + (changes.Count == 0 ? "未记录资源变动" : string.Join("、", changes)));
         return row with
         {
+            Importance = 2 * lost + (fight is null ? 0 : 1),
             Death = new DeathInfo(number, tags[0], death.X, death.Y, mapSize),
             Text = $"#{number} {string.Join(" · ", tags)}　{row.Text}",
             Detail = string.Join("\n", details)

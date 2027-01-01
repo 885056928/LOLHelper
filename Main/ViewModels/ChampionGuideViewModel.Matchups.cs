@@ -37,6 +37,8 @@ public sealed partial class ChampionGuideViewModel
     public bool IsMatchOpen { get => _matchOpen; private set => Set(ref _matchOpen, value); }
     public string MatchStatus { get => _matchStatus; private set => Set(ref _matchStatus, value); }
     public string Detail { get => _detail; private set => Set(ref _detail, value); }
+    public IReadOnlyList<string> DraftFacts { get; private set; } = [];
+    public bool HasDraft => DraftFacts.Count > 0;
     public string AlliedSummary { get => _allied; private set => Set(ref _allied, value); }
     public string EnemySummary { get => _enemy; private set => Set(ref _enemy, value); }
     public Dictionary<int, string> Targets { get; private set; } = new() { [0] = "我的英雄" };
@@ -107,6 +109,7 @@ public sealed partial class ChampionGuideViewModel
     private void ToggleMatchups(object? parameter)
     {
         IsOpen = false;
+        ClearDraftFacts();
         IsMatchOpen = !IsMatchOpen;
         _draftKey = "";
         Refresh(null);
@@ -138,6 +141,7 @@ public sealed partial class ChampionGuideViewModel
         _unavailable.Clear();
         Targets = new() { [0] = "我的英雄" };
         AlliedSummary = EnemySummary = "";
+        ClearDraftFacts();
         OnPropertyChanged(nameof(Targets));
         OnPropertyChanged(nameof(Target));
         OnPropertyChanged(nameof(Filter));
@@ -152,6 +156,13 @@ public sealed partial class ChampionGuideViewModel
         }
     }
 
+    private void ClearDraftFacts()
+    {
+        DraftFacts = [];
+        OnPropertyChanged(nameof(DraftFacts));
+        OnPropertyChanged(nameof(HasDraft));
+    }
+
     private void ObserveDraft(MayhemSelectionSnapshot selection, IReadOnlyList<MatchRecord>? history)
     {
         if (!IsMatchOpen)
@@ -161,7 +172,7 @@ public sealed partial class ChampionGuideViewModel
         _history = history ?? [];
         var allies = selection.Roster.Select(p => p.ChampionId).Where(id => id > 0).ToArray();
         var enemies = selection.EnemyChampionIds;
-        var key = $"{ChampionId}|{string.Join(',', allies)}|{string.Join(',', enemies)}|{string.Join(',', selection.BannedChampionIds)}";
+        var key = $"{_queue}|{_assigned}|{ChampionId}|{string.Join(',', allies)}|{string.Join(',', enemies)}|{string.Join(',', selection.BannedChampionIds)}";
         if (_draftKey == key)
         {
             if (_list is not null && DateTimeOffset.UtcNow - _list.CheckedAt >= TimeSpan.FromMinutes(30))
@@ -174,6 +185,29 @@ public sealed partial class ChampionGuideViewModel
         _unavailable = allies.Concat(enemies).Concat(selection.BannedChampionIds).Append(ChampionId).ToHashSet();
         AlliedSummary = TeamSummary(allies);
         EnemySummary = TeamSummary(enemies);
+        // 只投影公开英雄，阵容描述来自本地资料；名册、标签和账号信息均不作为模型输入。
+        var facts = new List<string>();
+        if (allies.Length > 0 || enemies.Count > 0)
+        {
+            facts.Add($"选人阶段 · {LcuJson.QueueName(_queue)} · 仅统计可见英雄，选择可能变化");
+            if (ChampionId > 0)
+            {
+                facts.Add("本人当前英雄 · " + NameOf(ChampionId));
+            }
+            if (allies.Length > 0)
+            {
+                facts.Add("我方 · " + string.Join("、", allies.Select(NameOf)));
+                facts.Add("我方结构 · " + AlliedSummary);
+            }
+            if (enemies.Count > 0)
+            {
+                facts.Add("敌方 · " + string.Join("、", enemies.Select(NameOf)));
+                facts.Add("敌方结构 · " + EnemySummary);
+            }
+        }
+        DraftFacts = facts;
+        OnPropertyChanged(nameof(DraftFacts));
+        OnPropertyChanged(nameof(HasDraft));
         Targets = new() { [0] = ChampionId == 0 ? "我的英雄 · 待选" : $"我方 · {ChampionName}" };
         foreach (var id in enemies)
         {

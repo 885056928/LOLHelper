@@ -7,6 +7,7 @@
 | 本局强化 | MayhemAdviceViewModel / MayhemAdviceWindow / AugmentStatsViewModel | 2400 游戏中确认对局编号且评级开启时提供入口。手工记录或撤销，切屏不推断选择。按本局英雄与补丁匹配，个人、本英雄、双项组合独立统计。有效样本不足 5 局只显示场次，搭配推荐要求至少 5 局且胜率达到 60%。换局和换号清空。个人强化统计可按补丁筛选及比较版本。 |
 | 游戏内强化评级 | MainViewModel.AugmentOverlay / AugmentOverlaySession / AugmentOcrWorker / AugmentCardMatcher / AugmentOverlayWindow | 默认开启，2400且游戏/重连时才具备资格；仅前台游戏窗口截图，辅助进程前后复核句柄/进程/坐标/DPI，画面仅本机内存。三个同排标题完整识别后显示对应全局榜T0/T1、英雄与个人推荐依据，长名称优先于重叠子串，缺梯队显示未知；首次须完整三卡，额外悬停标题按行/等距/同高筛选，原卡槽按位置匹配，歧义显示…；已有三槽且至少两槽有实时标题时仅变化槽待识别，其余保持，少于两槽清空；版本不符暂停。覆盖层无标题栏、不激活、原生命中穿透；切屏事件复核当前窗口后隐藏并清卡槽，同窗口的迟到事件不隐藏有效标签；标签集合/对象/容器复用，轻微抖动不刷新；关闭开关/阶段变化取消识别，退出等待释放进程。快速重开解除暂停，底部状态保留错误和完整悬停；单卡实图与三卡合成图OCR、匹配/绑定/取消/原生样式自检，真实对局与混合DPI尚待实测 |
 | 海克斯选人排行 | LcuClient.GetMayhemSelectionAsync/GetMayhemRankingsAsync / MayhemRankingsViewModel / MayhemRankingsWindow / ClientSidePlacement | 仅2400和ChampSelect展示，由本人cellId读取当前英雄；未选显示全局榜，已选保持窗口并将当前英雄置顶；该英雄真实强化推荐在其他之前，组内保留全局名次/梯队。更换英雄清旧推荐、搜索和页码，取消等待旧读取，错英雄/版本或失败不冒充推荐；英雄独立24小时缓存。退出或断连关闭。共享原阶段监控，无新定时器，独立受控读取不阻塞战绩或自动操作；取消等待完成再释放连接。每日缓存、游戏补丁变化重新检查、手动重试，版本差异与失败旧榜明确说明。客户端左侧定位、最小化隐藏恢复重现、左缘空间不足贴工作区，用户本轮关闭不重弹。列表每页10项，类别切换/搜索重置页码，边界禁用，清除回焦点；真实HTTP/缓存/任务/窗口与窄窗自检，混合DPI多屏仍需实际验证 |
+| 中文查询 | HistoryQuery / HistoryCriteria | 本机解析，成功时只填入可编辑的筛选，用户点击查询才更新结果。失败保留表单。最近局数先于其他筛选，任一方玩家查询排除本人。 |
 | 高级查询 | AdvancedHistoryWindow / AdvancedHistoryViewModel / HistoryCriteria | 战绩页顶部打开。按当前账号的本地战绩独立筛选与统计，按 PUUID 区分同名玩家，分别列出本人同队和对阵胜率。仅用缓存阵容，提示有效样本。换号关闭窗口，点击查看按对局编号跨页定位。 |
 | 自动玩家标签 | PlayerRowViewModel / SettingsWindow | 六组规则独立开关，保存后重新计算。悬停查看样本，不对匿名玩家生成标签，不写入手工备注。 |
 | 个人数据分析 | PersonalStatsWindow / PersonalStatsViewModel / MatchHistoryDatabase.PersonalStats | 概览和战绩页均有入口。只读当前账号本地快照，筛选后按场次截取。胜率、分路、参团和分队列胜点标明样本，缺失胜点处断线。点击趋势图按编号定位战绩，切换账号关闭窗口。 |
@@ -20,6 +21,7 @@
 | 队伍选择 | SelectPlayerCommand | 选择玩家只高亮卡片边框和右上角标，不修改客户端；卡片战绩行打开复用的历史全员详情 |
 | 历史全员详情 | MatchDetailsViewModel / MatchTeamViewModel / MatchDetailsView / MatchDetailsWindow | 个人页右侧与分析页独立窗口共享分组视图，队伍和玩家行均分剩余高度，表格铺满可用宽度，全部玩家与字段在单行内适配，无横纵滚动条；读取所选 GameId，按参与者编号归属身份与配置，依真实 TeamId 分组并优先本人队伍，不固定双方各五人；未知或冲突胜负不猜测，金币有缺失不显示伪造汇总。个人页立即撤下旧内容并取消、等待旧请求，失败可重新读取，账号切换/退出等待释放；独立窗口保留关闭/Esc 生命周期 |
 | 深度复盘 | MatchReviewWindow / MatchReviewViewModel / TimelineAnalysis / GoldChart | 按所选英雄重算阵亡标记、资源得失和参战结果。点击地图与阵亡记录定位事件；曲线仅定位可见事件，事件时刻与真实采样分开标示。缺坐标不画点，缺队友帧不估算人数。 |
+| AI 复盘与分析 | ReviewAdvicePanel / ReviewAdviceViewModel / ReviewAiClient / ReviewCache | 单局、多局和公开选人阵容共用手动生成、取消与逐条引用校验。事件引用定位到当前时间线。账号、对象、依据、地址和模型隔离，默认会话复用，明确点击保存才写入建议与引用序号。选人变化关闭过期窗口。 |
 | 复盘评分 | MatchStatsViewModel / MatchReviewViewModel | 默认按位置分项评分，缺少可靠对位或采样时全局回退基础评分。切换模式只影响本次复盘，贡献分析、历史筛选与已保存权重保持原有口径。 |
 | 助手设置 | SettingsWindow / SettingsViewModel / MatchHistoryDatabase | 侧栏开关即时保存，设置页显式保存开关、两组评分权重和 AI 地址及模型。玩家备注按账号搜索和编辑，导入需确认，冲突保留本地备注。只读诊断不触发回放。 |
 | 开关 | 常驻侧栏的原生 CheckBox | 自动接受首次默认开启，始终可关闭；仅 ReadyCheck 的本人未响应状态允许发送接受。匹配和确认阶段开启时每 0.5 秒串行检查，复核阶段和本人响应。连续弹窗利用上轮结束或已接受后两次未响应识别。仅 POST 404/409 下轮可补试一次，未知写入保留去重。自动开始默认关闭，EndOfGame 返回房间、实际房间内至少10秒后复核账号/房主/开局条件；未就绪继续等待，发送前复核阶段及开关，关闭与断连取消倒计时，未知写入结果重连不重发，提示显示于既有状态栏 |

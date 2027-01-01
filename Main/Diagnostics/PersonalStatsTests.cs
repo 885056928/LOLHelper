@@ -108,6 +108,17 @@ internal static class PersonalStatsTests
             var partial = new PersonalStatsViewModel([missing], owner, db);
             await partial.LoadAsync(default);
             SelfTests.Equal(partial.Metrics[6].Value, "—", "队伍不完整时不计算参团率");
+            var full = game with { GameId = 23, Deaths = 2, TeamPosition = "MIDDLE" };
+            var roster = new MatchDetails(full.GameId, MatchDetailsViewModel.CreateDemoDetails(full, owner).Players
+                .Select(p => p.IsSelf ? p with { Puuid = owner.Puuid } : p).ToArray());
+            var replay = TimelineDemo.Create(full) with { Platform = full.PlatformId };
+            await db.GetDetailsAsync(owner, 23, _ => Task.FromResult(roster), default);
+            await db.GetTimelineAsync(owner, full, _ => Task.FromResult(replay), false, default);
+            var trend = await new PersonalStatsViewModel([full], owner, db).CreateTrendAdviceAsync(default);
+            SelfTests.Equal(trend.Facts.Any(f => f.Contains("平均 +21 金币")) &&
+                trend.Facts.Any(f => f.Contains("领先 1 局，其中获胜 1 局")) &&
+                trend.Facts.Any(f => f.Contains("前 14 分钟 1 次") && f.Contains("25 分钟前 1 次")), true,
+                "多局统计核对真实缓存帧、阵亡和优势转化");
             var other = new PersonalStatsViewModel([game], owner with { Puuid = "other" }, db);
             await other.LoadAsync(default);
             SelfTests.Equal(other.Breakdown.Sum(x => x.Count) == 0 && other.Metrics[6].Value == "—", true, "缓存按账号隔离");

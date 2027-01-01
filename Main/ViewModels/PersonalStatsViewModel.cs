@@ -46,11 +46,13 @@ internal sealed class PerformanceGroup
     }
 }
 
-internal sealed class PersonalStatsViewModel : ObservableObject
+internal sealed partial class PersonalStatsViewModel : ObservableObject
 {
     internal PersonalStatsViewModel(IEnumerable<MatchRecord> history, PlayerProfile? owner = null,
-        MatchHistoryDatabase? database = null, bool demo = false)
+        MatchHistoryDatabase? database = null, bool demo = false, MainViewModel? main = null)
     {
+        _main = main;
+        _demo = demo;
         _owner = owner;
         _database = database;
         Title = demo ? "演示 · 个人数据分析" : "个人数据分析";
@@ -67,6 +69,8 @@ internal sealed class PersonalStatsViewModel : ObservableObject
     }
 
     #region 属性
+    private readonly MainViewModel? _main;
+    private readonly bool _demo;
     private readonly PlayerProfile? _owner;
     private readonly MatchHistoryDatabase? _database;
     private MatchRecord[] _history;

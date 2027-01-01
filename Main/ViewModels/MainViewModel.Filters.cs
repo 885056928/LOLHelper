@@ -134,6 +134,7 @@ public sealed partial class MainViewModel
             return id > 0 && (match.ChampionId == id || match.ItemIds.Contains(id) || match.AugmentIds.Contains(id));
         }
         return match.ChampionName.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            GameIconCatalog.ChampionName(match.ChampionId, "").Contains(term, StringComparison.OrdinalIgnoreCase) ||
             match.ItemIds.Any(item => GameIconCatalog.Find("items", item)?.Name.Contains(term, StringComparison.OrdinalIgnoreCase) == true) ||
             match.AugmentIds.Any(augment => GameIconCatalog.Find("augments", augment)?.Name.Contains(term, StringComparison.OrdinalIgnoreCase) == true);
     }

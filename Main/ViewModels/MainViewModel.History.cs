@@ -14,7 +14,7 @@ public sealed partial class MainViewModel
     internal PersonalStatsViewModel CreatePersonalStats()
     {
         // 分析使用打开时的完整列表，不受战绩页搜索和当前页码影响。
-        return new PersonalStatsViewModel(PersonalMatches, _historyOwner, _demo ? null : _historyDatabase, _demo);
+        return new PersonalStatsViewModel(PersonalMatches, _historyOwner, _demo ? null : _historyDatabase, _demo, this);
     }
 
     internal async Task RestoreHistoryAsync(CancellationToken token)

@@ -74,6 +74,13 @@ internal static class AdvancedHistoryTests
         await model.LoadAsync(default);
         SelfTests.Equal(model.Games.Count == 3 && model.Coverage.Contains("2/3") && model.Players.Count == 8 &&
             model.Summary.Contains("50%"), true, "去重、详情覆盖、匿名排除、未知胜负");
+        model.Query = "我跟新名#CN2一共遇到过多少次？";
+        model.ParseCommand.Execute(null);
+        SelfTests.Equal(model.Criteria.Encounter, "新名#CN2", "玩家查询提取");
+        SelfTests.Equal(model.Games.Count, 3, "解析不改动当前结果");
+        model.ApplyCommand.Execute(null);
+        SelfTests.Equal(model.Games.Count, 1, "遇到玩家跨双方查询");
+        model.ResetCommand.Execute(null);
         model.PlayerSearch = "同名#cn1";
         var player = model.Players.Single(p => p.Puuid == "a");
         SelfTests.Equal(model.Players.Count == 2 && player.Name == "新名#CN2" &&
@@ -143,7 +150,13 @@ internal static class AdvancedHistoryTests
         {
             window.Show();
             await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            model.Query = "最近100局里，我死亡超过10次但最终获胜的比赛";
+            model.ParseCommand.Execute(null);
+            await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            SelfTests.Equal(model.Criteria.Deaths.Minimum == "11" && model.Criteria.Recent == "100" &&
+                model.Criteria.Result == "胜", true, "自然语言转换成可编辑的闭区间");
             PlayerAnalysisTests.Snapshot(window, "advanced-history");
+            model.ResetCommand.Execute(null);
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             model.SelectAllyCommand.Execute(model.Players.First(p => p.HasAllies));

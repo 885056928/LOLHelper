@@ -15,6 +15,7 @@ public sealed class MatchDetailsViewModel(MatchRecord match, PlayerProfile? self
     internal MainViewModel? SettingsOwner { get; init; }
     internal Action<MatchRecord>? CompletePersonalRecord { get; init; }
     internal bool Demo => demo;
+    internal string ReviewOwner => self?.Puuid ?? "";
     internal bool CanRefreshTimeline => !demo && self is not null;
     public string StartedAtText => match.StartedAtText;
     public string Mode => match.Mode;

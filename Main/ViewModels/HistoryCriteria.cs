@@ -53,6 +53,10 @@ internal sealed record HistoryCriteria
     public string Award { get; set; } = "全部评分";
     public string Start { get; set; } = "";
     public string End { get; set; } = "";
+    internal const string Ranked = "峡谷排位（单双及灵活）";
+    public string Recent { get; set; } = "";
+    public string Encounter { get; set; } = "";
+    internal int? Limit { get; private set; }
     public string Search { get; set; } = "";
     public string AllyHeroes { get; set; } = "";
     public string EnemyHeroes { get; set; } = "";
@@ -74,6 +78,15 @@ internal sealed record HistoryCriteria
 
     internal string Validate()
     {
+        Limit = null;
+        if (!string.IsNullOrWhiteSpace(Recent))
+        {
+            if (!int.TryParse(Recent.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count <= 0)
+            {
+                return "最近局数请填写正整数。";
+            }
+            Limit = count;
+        }
         if (!ParseDate(Start, out _start) || !ParseDate(End, out _end))
         {
             return "日期请填写有效的 yyyy-MM-dd，例如 2026-01-31。";
@@ -118,7 +131,7 @@ internal sealed record HistoryCriteria
 
     internal bool Matches(MatchRecord game, IReadOnlyList<MatchPlayer> players, AssistantSettings settings)
     {
-        if (Mode != "全部模式" && game.Mode != Mode || Result != "全部结果" && game.Result != Result ||
+        if ((Mode == Ranked ? game.QueueId is not (420 or 440) : Mode != "全部模式" && game.Mode != Mode) || Result != "全部结果" && game.Result != Result ||
             Lane.Length > 0 && (!game.HasLanes || Lane != game.TeamPosition))
         {
             return false;
@@ -139,6 +152,10 @@ internal sealed record HistoryCriteria
             !Kills.Contains(game.HasKills ? game.Kills : null) || !Deaths.Contains(game.HasDeaths ? game.Deaths : null) ||
             !Assists.Contains(game.HasAssists ? game.Assists : null) || !Points.Contains(game.LeaguePointsDelta) ||
             !_terms.All(term => MainViewModel.MatchesHistoryTerm(game, term)))
+        {
+            return false;
+        }
+        if (!string.IsNullOrWhiteSpace(Encounter) && !MatchesSide(players.Where(p => !p.IsSelf), Encounter, []))
         {
             return false;
         }
